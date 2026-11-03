@@ -106,6 +106,15 @@
     font-family:Arial,sans-serif;font-size:15px;font-weight:bold;line-height:1.4;text-align:center}
   .confirma-armado{background:#f2c94c !important;color:#1a1300 !important;border:2px solid #fff3b0 !important}
   .dica-confirma{color:#ffe48a;font-size:13px;margin-top:8px;text-align:center;font-family:Arial,sans-serif}
+  .lembrete-comanda{margin:14px 0 4px;padding:12px;border-radius:11px;background:#3a1d05;border:2px solid #f2994a;color:#ffd2a8;
+    font-family:Arial,sans-serif;font-size:14px;line-height:1.45;text-align:left}
+  .lembrete-comanda b{color:#fff}
+  .rp-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--borda);border-radius:11px;margin-top:8px;background:#14100c}
+  .rp-item .cod{font-family:Consolas,monospace;font-weight:bold;letter-spacing:2px;color:var(--dourado);flex:0 0 auto}
+  .rp-item .inf{flex:1;font-size:13px;color:var(--cinza);min-width:0;overflow-wrap:anywhere}
+  .rp-item.ruim{border-color:var(--vermelho);background:var(--vermelho-esc)}
+  .rp-item.bom{border-color:#1e5c38}
+  .rp-item button{flex:0 0 auto;background:transparent;border:1px solid var(--borda);color:var(--cinza);border-radius:8px;padding:6px 10px;cursor:pointer}
   #telaLogin{max-width:400px;margin:40px auto;padding:0 14px}
   .rodape{text-align:center;color:#564c40;font-size:11px;padding:20px;letter-spacing:1px}
 </style>
@@ -137,6 +146,7 @@
       <div class="aba" data-t="propaganda">📣 Propaganda</div>
       <div class="aba" data-t="banco">🗂️ Emitidos</div>
       <div class="aba" data-t="baixa">✅ Dar baixa</div>
+      <div class="aba" data-t="rapida" id="abaRapida" style="display:none">⚡ Baixa rápida</div>
       <a class="aba" href="base.html" style="text-decoration:none">📇 Base de clientes</a>
       <a class="aba" id="abaCaixinha" href="https://grupobotequim.github.io/" style="text-decoration:none" title="mesmo login">🧾 Caixinha</a>
       <div class="aba" id="abaSair" title="deslogar">🚪 Sair</div>
@@ -234,6 +244,9 @@ Unidade 4 — endereço aqui</textarea>
         <h2>Dar baixa</h2>
         <div class="dica">Nas casas: o funcionário escaneia o QR com a câmera do celular e cai nesta
         mesma tela. Aqui você também pode digitar o código ou usar a câmera.</div>
+        <div class="lembrete-comanda">🧾 <b>Deu vale? Baixa NA HORA, com o cliente na mesa.</b><br>
+        Anote o <b>nº da comanda</b> (obrigatório) e feche a conta no Colibri em <b>CORTESIA/Marketing</b>.
+        Sem o nº certo o vale não fecha com a conta e cai na cobrança da casa.</div>
         <div class="duas">
           <div><input id="bxCodigo" placeholder="BQ-XXXXX" style="text-transform:uppercase;font-family:Consolas,monospace;letter-spacing:3px"></div>
           <div style="flex:0 0 auto;display:flex;gap:8px">
@@ -243,6 +256,40 @@ Unidade 4 — endereço aqui</textarea>
         </div>
         <video id="video" muted playsinline></video>
         <div id="bxResultado"></div>
+      </div>
+    </div>
+
+    <!-- ---- ⚡ BAIXA RÁPIDA (só escritório admin — servidor trava: crm_pode_baixa_rapida) ---- -->
+    <div class="tela" id="t-rapida">
+      <div class="cartao">
+        <h2>⚡ Baixa rápida</h2>
+        <div class="dica">Pra baixa <b>atrasada</b> (a casa esqueceu): escolhe casa, o <b>dia em que o vale foi usado</b>
+        e o nº da comanda, junta todos os códigos dessa comanda e finaliza de uma vez. Fica gravado que foi baixa
+        rápida, com teu login, a data do uso informada e a hora em que você lançou. <b>Tudo ou nada</b>: se 1 código
+        não estiver válido, nenhum é baixado.</div>
+        <label>CASA</label><select id="rpCasa"></select>
+        <div class="duas">
+          <div><label>DIA DO USO</label><input id="rpDia" type="date"></div>
+          <div><label>HORA (opcional)</label><input id="rpHora" type="time"></div>
+        </div>
+        <div class="dica">Sem hora = 20:00 daquele dia. Depois da meia-noite (até 05:59) conta como a mesma noite do dia escolhido.</div>
+        <label>Nº DA COMANDA (obrigatório)</label>
+        <input id="rpComanda" type="text" maxlength="20" autocomplete="off" style="text-transform:uppercase" placeholder="ex.: 44">
+        <label>MOTIVO (opcional)</label><input id="rpMotivo" maxlength="200" placeholder="ex.: casa esqueceu de dar baixa">
+        <label>CÓDIGOS DOS VALES</label>
+        <div class="duas">
+          <div><input id="rpCodigo" placeholder="BQ-XXXXX (Enter adiciona; pode colar vários)" style="text-transform:uppercase;font-family:Consolas,monospace;letter-spacing:2px" autocomplete="off"></div>
+          <div style="flex:0 0 auto;display:flex;gap:8px">
+            <button class="mini" id="rpAdd">+ ADD</button>
+            <button class="mini fantasma" id="rpScan">📷</button>
+          </div>
+        </div>
+        <video id="rpVideo" muted playsinline style="display:none;width:100%;border-radius:12px;margin-top:10px"></video>
+        <div id="rpLista"></div>
+        <div class="msg" id="rpResumo"></div>
+        <button class="botao" id="rpFinalizar" disabled>FINALIZAR BAIXA</button>
+        <div class="dica-confirma" id="rpDicaConf" style="display:none"></div>
+        <div class="msg" id="rpMsg"></div>
       </div>
     </div>
 
@@ -298,6 +345,8 @@ async function boot(){
     return;
   }
   carregarParceiros(); carregarBanco(true);
+  // ⚡ baixa rápida: só aparece pra quem o servidor deixa (admin do escritório); casa/agência nunca
+  sb.rpc("crm_pode_baixa_rapida").then(({ data }) => { if(data === true) $("abaRapida").style.display = ""; });
 }
 $("btnLogin").onclick = async () => {
   $("lgMsg").textContent = "entrando…";
@@ -313,6 +362,7 @@ document.querySelectorAll(".aba").forEach(a => a.onclick = () => {
   a.classList.add("ativa"); $("t-" + a.dataset.t).classList.add("ativa");
   if(a.dataset.t === "banco") carregarBanco(true);
   if(a.dataset.t === "mensais") carregarParceiros();
+  if(a.dataset.t === "rapida") rpInit();
 });
 $("abaSair").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
@@ -865,7 +915,8 @@ function telaBaixa(info, codigo){
       "border-radius:12px;background:#0b0806;touch-action:none'></canvas>" +
       "<button class='mini fantasma' id='btnLimpaAssin' style='margin-top:6px'>limpar assinatura</button>" +
       "<label>CASA</label><select id='bxCasaSel'></select>" +
-      "<label>Nº DA COMANDA</label><input id='bxComanda' type='text' inputmode='text' maxlength='20' required autocomplete='off' style='text-transform:uppercase'>" +
+      "<div class='lembrete-comanda'>🧾 <b>Nº DA COMANDA é obrigatório.</b> Confira na comanda/no Colibri e feche a conta em <b>CORTESIA/Marketing</b> — sem o nº certo o vale não fecha com a conta.</div>" +
+      "<label>Nº DA COMANDA</label><input id='bxComanda' type='text' inputmode='text' maxlength='20' required autocomplete='off' style='text-transform:uppercase' placeholder='ex.: 44'>" +
       "</div>" +
       "<button class='botao' id='btnBaixar'>DAR BAIXA</button>" +
       "<div class='dica-confirma' id='bxDicaConf' style='display:none'></div>" +
@@ -942,7 +993,7 @@ function telaBaixa(info, codigo){
       const tel = $("bxTel").value.replace(/\D/g,"");
       const cpf = $("bxCpf").value.replace(/\D/g,"");
       $("pinErro").textContent = "";
-      if(!/^[A-Z0-9][A-Z0-9 ./-]{0,19}$/.test(comanda)){ $("pinErro").textContent = "Informe o número da comanda."; return; }
+      if(!/^[A-Z0-9][A-Z0-9 ./-]{0,19}$/.test(comanda) || !/[0-9]/.test(comanda)){ $("pinErro").textContent = "Informe o número da comanda (tem que ter o nº)."; $("bxComanda").focus(); return; }
       if(!nomeUso){ $("pinErro").textContent = "Preencha quem está usando."; return; }
       if(tel.length < 10 || tel.length > 13){ $("pinErro").textContent = "Preencha o WhatsApp com DDD."; return; }
       if(!cpfValido(cpf)){ $("pinErro").textContent = "CPF inválido — confira os números."; return; }
@@ -1023,6 +1074,127 @@ $("btnScan").onclick = async () => {
     loop();
   }catch(e){ $("bxResultado").innerHTML = "<div class='msg'>câmera bloqueada: " + e.message + "</div>"; }
 };
+
+// ==================== ⚡ BAIXA RÁPIDA (escritório) ====================
+// casa + dia (+hora) + comanda + vários códigos → 1 chamada crm_baixa_rapida (tudo ou nada, servidor confere tudo)
+const RP = { itens: [], iniciado: false, armado: false, stream: null };
+const rpHojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+const rpNorm = v => { let c = String(v||"").toUpperCase().replace(/[^A-Z0-9]/g, ""); if(c.startsWith("BQ")) c = c.slice(2); return c ? "BQ-" + c : ""; };
+// vencido HOJE mas válido no dia do uso informado também entra (o servidor confere de novo)
+const rpBom = st => st.status === "emitido" || st.status === "confirmado" || (st.status === "expirado" && st.validade && $("rpDia").value && st.validade >= $("rpDia").value);
+const RP_MOT = { usado:"já foi usado", nao_encontrado:"não existe", expirado:"vencido", cancelado:"cancelado",
+  vencido_no_dia:"já estava vencido no dia do uso", emitido_depois:"foi emitido depois do dia/hora do uso" };
+function rpDesarma(){ RP.armado = false; const b = $("rpFinalizar"); b.classList.remove("confirma-armado"); $("rpDicaConf").style.display = "none"; rpRender(); }
+function rpRender(){
+  $("rpLista").innerHTML = RP.itens.map((it, i) => {
+    const st = it.st || {}, bom = rpBom(st);
+    const inf = it.carregando ? "conferindo…" : it.erro ? it.erro
+      : bom ? fmtRS(st.valor) + " · " + valeEsc(st.nome || "") + (st.validade ? " · até " + dataBR(st.validade) : "")
+      : (RP_MOT[st.status] || String(st.status || "?")) + (st.status === "usado" && st.usado_em ? " em " + new Date(st.usado_em).toLocaleString("pt-BR", { timeZone:"America/Sao_Paulo", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) + (st.casa_uso ? " · " + valeEsc(st.casa_uso) : "") : "") + (st.nome ? " · " + valeEsc(st.nome) : "");
+    return "<div class='rp-item " + (it.carregando ? "" : bom && !it.erro ? "bom" : "ruim") + "'><span class='cod'>" + it.codigo +
+      "</span><span class='inf'>" + inf + "</span><button data-i='" + i + "' title='tirar'>✕</button></div>";
+  }).join("");
+  $("rpLista").querySelectorAll("button[data-i]").forEach(b => b.onclick = () => { RP.itens.splice(+b.dataset.i, 1); rpDesarma(); });
+  const bons = RP.itens.filter(it => !it.carregando && !it.erro && it.st && rpBom(it.st));
+  const ruins = RP.itens.length - bons.length, total = bons.reduce((s, it) => s + Number(it.st.valor || 0), 0);
+  $("rpResumo").innerHTML = RP.itens.length ? "<b>" + bons.length + "</b> vale(s) válido(s) · total <b>" + fmtRS(total) + "</b>" +
+    (ruins ? " · <span style='color:#ff8a8a'>" + ruins + " com problema — tire da lista pra finalizar</span>" : "") : "";
+  const b = $("rpFinalizar");
+  b.disabled = !bons.length || ruins > 0;
+  if(!RP.armado) b.textContent = bons.length ? "FINALIZAR BAIXA DE " + bons.length + " VALE(S) — " + fmtRS(total) : "FINALIZAR BAIXA";
+}
+async function rpAdicionar(texto){
+  const cods = String(texto||"").split(/[\s,;]+/).map(rpNorm).filter(c => c.length > 3);
+  for(const codigo of cods){
+    if(RP.itens.some(it => it.codigo === codigo)) continue;
+    if(RP.itens.length >= 50){ $("rpMsg").textContent = "Máximo de 50 vales por baixa."; break; }
+    const it = { codigo, carregando: true }; RP.itens.push(it);
+    rpDesarma();
+    rpPub("crm_consultar_cupom", { p_codigo: codigo })
+      .then(st => { it.st = st; }).catch(() => { it.erro = "sem conexão — tira e põe de novo"; })
+      .finally(() => { it.carregando = false; rpRender(); });
+  }
+  $("rpCodigo").value = "";
+}
+const rpPub = (fn, args) => rpcPub(fn, args);
+function rpInit(){
+  if(RP.iniciado) return; RP.iniciado = true;
+  const hoje = rpHojeSP(); $("rpDia").value = hoje; $("rpDia").max = hoje;
+  sb.rpc("crm_casas_para_baixa").then(({ data }) => {
+    $("rpCasa").innerHTML = "<option value=''>— escolha a casa —</option>" + (data||[]).map(c => "<option value='" + c.id + "'>" + valeEsc(c.nome) + "</option>").join("");
+  });
+  $("rpComanda").oninput = () => { $("rpComanda").value = $("rpComanda").value.toUpperCase(); rpDesarma(); };
+  ["rpCasa","rpDia","rpHora","rpMotivo"].forEach(id => $(id).addEventListener("input", rpDesarma));
+  $("rpAdd").onclick = () => rpAdicionar($("rpCodigo").value);
+  $("rpCodigo").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); rpAdicionar($("rpCodigo").value); } });
+  $("rpCodigo").addEventListener("paste", e => { const t = (e.clipboardData || window.clipboardData).getData("text"); if(/[\s,;]/.test(t.trim())){ e.preventDefault(); rpAdicionar(t); } });
+  $("rpScan").onclick = rpScan;
+  $("rpFinalizar").onclick = rpFinalizar;
+  rpRender();
+}
+async function rpScan(){
+  const v = $("rpVideo");
+  if(RP.stream){ RP.stream.getTracks().forEach(t => t.stop()); RP.stream = null; v.style.display = "none"; $("rpScan").textContent = "📷"; return; }
+  if(!("BarcodeDetector" in window)){ $("rpMsg").textContent = "Este navegador não lê QR pela câmera — digite ou cole os códigos."; return; }
+  try{
+    RP.stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:"environment" } });
+    v.srcObject = RP.stream; v.style.display = "block"; await v.play(); $("rpScan").textContent = "⏹";
+    const det = new BarcodeDetector({ formats:["qr_code"] });
+    let ultimo = "", quando = 0;
+    const loop = async () => {
+      if(!RP.stream) return;
+      try{
+        for(const a of await det.detect(v)){
+          const m = a.rawValue.match(/[?&]c=([A-Za-z0-9-]+)/) || a.rawValue.match(/^(BQ-?[A-Za-z0-9]+)$/i);
+          if(m && (m[1] !== ultimo || Date.now() - quando > 3000)){
+            ultimo = m[1]; quando = Date.now();
+            const antes = RP.itens.length; await rpAdicionar(m[1]);
+            if(RP.itens.length > antes) navigator.vibrate && navigator.vibrate(80);
+          }
+        }
+      }catch(e){}
+      requestAnimationFrame(loop);   // continua lendo: escaneia um vale atrás do outro
+    };
+    loop();
+  }catch(e){ $("rpMsg").textContent = "câmera bloqueada: " + e.message; }
+}
+const RP_ERRO = { login:"Sessão caiu — faz login de novo.", sem_permissao:"Teu login não tem a baixa rápida (só escritório/admin).",
+  casa:"Escolha a casa.", comanda:"Informe o nº da comanda (tem que ter número).", dia:"Dia inválido (até 60 dias pra trás, nunca no futuro).",
+  hora:"Hora inválida.", futuro:"Essa hora ainda não chegou.", codigos:"Adicione pelo menos 1 código.", muitos:"Máximo de 50 vales por baixa." };
+async function rpFinalizar(){
+  const b = $("rpFinalizar"); $("rpMsg").textContent = "";
+  const casa = $("rpCasa").value, dia = $("rpDia").value, hora = $("rpHora").value, comanda = $("rpComanda").value.trim().toUpperCase();
+  if(!casa){ $("rpMsg").textContent = RP_ERRO.casa; return; }
+  if(!dia){ $("rpMsg").textContent = "Escolha o dia do uso."; return; }
+  if(!/^[A-Z0-9][A-Z0-9 ./-]{0,19}$/.test(comanda) || !/[0-9]/.test(comanda)){ $("rpMsg").textContent = RP_ERRO.comanda; $("rpComanda").focus(); return; }
+  const cods = RP.itens.map(it => it.codigo);
+  if(!RP.armado){
+    RP.armado = true; b.classList.add("confirma-armado");
+    const casaNome = $("rpCasa").selectedOptions[0].textContent;
+    b.textContent = "✔ CONFIRMO: " + cods.length + " VALE(S) · " + casaNome + " · COMANDA " + comanda;
+    $("rpDicaConf").textContent = "Uso em " + dataBR(dia) + (hora ? " " + hora : " (sem hora → 20:00, ou agora se ainda não deu 20h hoje)") + ". Confira e toque de novo pra gravar.";
+    $("rpDicaConf").style.display = "block"; return;
+  }
+  RP.armado = false; b.classList.remove("confirma-armado"); $("rpDicaConf").style.display = "none";
+  b.disabled = true; b.textContent = "DANDO BAIXA…";
+  try{
+    const { data: r, error } = await sb.rpc("crm_baixa_rapida", { p_casa: casa, p_dia: dia, p_hora: hora || null, p_comanda: comanda,
+      p_codigos: cods, p_motivo: $("rpMotivo").value.trim() || null, p_cliente: null, p_simular: false });
+    if(error) throw error;
+    if(r.ok && r.aplicado){
+      const q = new Date(r.quando).toLocaleString("pt-BR", { timeZone:"America/Sao_Paulo", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+      $("rpMsg").innerHTML = "✅ <b>" + r.qtd + " vale(s) baixado(s)</b> — " + fmtRS(r.total) + " · " + valeEsc(r.casa) + " · comanda <b>" + valeEsc(r.comanda) +
+        "</b> · uso " + q + (r.hora_informada ? "" : " (sem hora)") + ".\nO conferidor liga com a conta do Colibri em até ~5 min.";
+      RP.itens = []; $("rpCodigo").value = ""; rpRender(); navigator.vibrate && navigator.vibrate(120);
+      return;
+    }
+    if(r.itens){
+      r.itens.forEach(x => { const it = RP.itens.find(i => i.codigo === x.codigo); if(it && !x.ok){ it.st = Object.assign({}, it.st, { status: x.motivo }); } });
+      $("rpMsg").textContent = "Nada foi gravado: tem vale com problema (em vermelho). Tire da lista e finalize de novo.";
+    } else $("rpMsg").textContent = RP_ERRO[r.motivo] || ("Não deu: " + (r.motivo || "?"));
+  }catch(e){ $("rpMsg").textContent = "Falhou (nada gravado): " + (e.message || e); }
+  rpRender();
+}
 
 boot();
 </script>

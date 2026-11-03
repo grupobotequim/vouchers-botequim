@@ -103,7 +103,8 @@
     <div class="caixa oculto" id="staffBaixa">
       <h3>DAR BAIXA</h3>
       <label>CASA</label><select id="bxCasa"></select>
-      <label>Nº DA COMANDA</label><input id="bxComanda" type="text" inputmode="text" maxlength="20" required autocomplete="off" style="text-transform:uppercase">
+      <div class="alerta-parc" style="background:#3a1d05;border-color:#f2994a;color:#ffd2a8;font-size:14px;text-align:left">🧾 Nº DA COMANDA é obrigatório. Dê a baixa NA HORA, com o cliente na mesa, e feche a conta no Colibri em CORTESIA/Marketing — sem o nº certo o vale não fecha com a conta.</div>
+      <label>Nº DA COMANDA</label><input id="bxComanda" type="text" inputmode="text" maxlength="20" required autocomplete="off" style="text-transform:uppercase" placeholder="ex.: 44">
       <div id="bxDono"></div>
       <label>QUEM ESTÁ USANDO (nome — e de qual empresa, se for parceiro)</label><input id="bxNome" placeholder="nome de quem apresentou" list="bxParcList" autocomplete="off">
       <datalist id="bxParcList"></datalist>
@@ -377,7 +378,7 @@ $("btnBaixar").onclick = async () => {
   const tel = $("bxTel").value.replace(/\D/g,"");
   const cpf = $("bxCpf").value.replace(/\D/g,"");
   $("baixaErro").textContent = "";
-  if(!/^[A-Z0-9][A-Z0-9 ./-]{0,19}$/.test(comanda)){ $("baixaErro").textContent = "Informe o número da comanda."; return; }
+  if(!/^[A-Z0-9][A-Z0-9 ./-]{0,19}$/.test(comanda) || !/[0-9]/.test(comanda)){ $("baixaErro").textContent = "Informe o número da comanda (tem que ter o nº)."; $("bxComanda").focus(); return; }
   if(!nomeUso){ $("baixaErro").textContent = "Preencha quem está usando."; return; }
   if(tel.length < 10 || tel.length > 13){
     $("baixaErro").textContent = "Preencha o WhatsApp com DDD."; return; }
