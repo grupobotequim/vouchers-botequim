@@ -295,8 +295,18 @@
   .ficha .nota{color:#ffe48a}
   body.so-baixa .kpis,body.so-baixa .lista{display:none}
   body.so-baixa .grade{grid-template-columns:minmax(0,560px);justify-content:center}
-  @media (min-width:1100px){ html,body{height:100%;overflow:hidden} }
-  @media (max-width:1099px){
+  @media (min-width:900px){ html,body{height:100%;overflow:hidden} }
+  /* iPad deitado (1024–1366): lado a lado, mais compacto (Lucas 11/12: uma tela só, sem rolar) */
+  @media (min-width:900px) and (max-width:1300px){
+    #app{padding:10px 14px 12px;gap:10px}.kpis{gap:10px}.k{padding:10px 14px}.k .v{font-size:28px}
+    .grade{grid-template-columns:minmax(0,1fr) 400px;gap:10px}
+    .thd,.row{grid-template-columns:84px minmax(0,1.4fr) 70px 84px 54px 62px minmax(0,1fr);gap:8px;padding:0 10px}
+    .row{font-size:12.5px}.row .vl{font-size:14px}
+    .filt{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.9fr)}
+    .acao .aba{padding:6px 8px;font-size:12px}
+  }
+  @media (min-width:900px) and (max-width:1060px){ .thd span:nth-child(7),.row .us{display:none} .thd,.row{grid-template-columns:84px minmax(0,1fr) 70px 84px 54px 62px} .grade{grid-template-columns:minmax(0,1fr) 380px} .filt2 .chip{padding:5px 10px;font-size:12px} }
+  @media (max-width:899px){
     #app{height:auto;padding:12px}
     .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
     .grade{grid-template-columns:1fr}
