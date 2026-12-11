@@ -5,125 +5,322 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Botequim — Central de Vouchers & Propaganda</title>
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#09090b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
+<!-- v2 (11/12/2026): reforma VISUAL no padrão preto premium das telas da Secretaria.
+     Lógica, travas e RPCs iguais à v1 (backup em C:\dev\nexus-crm\_backup-2026-12-11-antes-v2). -->
 <style>
   :root{
-    --dourado:#d4a853; --dourado2:#e8c47a; --branco:#f5f1ea; --cinza:#9a917f;
-    --fundo:#0d0a08; --carta:#191310; --carta2:#211a14; --borda:#2f261c;
-    --verde:#2e9d5c; --verde-esc:#123422; --vermelho:#c23b3b; --vermelho-esc:#3d1414;
+    --bg:#09090b; --campo:#0f0f12;
+    --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
+    --gold:#e6c27a; --gold2:#f3d79b; --text:#f4f1ea; --muted:#9a978f; --dim:#5f5d58;
+    --green:#3ddc84; --red:#ff4d57; --amber:#f5a524;
+    /* nomes antigos (usados em estilos inline gerados pelo JS) */
+    --dourado:var(--gold); --dourado2:var(--gold2); --branco:var(--text); --cinza:var(--muted);
+    --fundo:var(--bg); --carta:#141418; --carta2:#1b1b20; --borda:var(--line2);
+    --verde:var(--green); --verde-esc:rgba(61,220,132,.10); --vermelho:var(--red); --vermelho-esc:rgba(255,77,87,.10);
   }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{font-family:Arial,sans-serif;color:var(--branco);min-height:100vh;
-    background:radial-gradient(1200px 500px at 50% -100px, #221709 0%, var(--fundo) 60%) fixed var(--fundo)}
-  .topo{text-align:center;padding:34px 12px 6px}
-  .topo h1{font-family:Georgia,serif;font-size:30px;letter-spacing:.5px}
-  .topo h1 span{color:var(--dourado)}
-  .orn{color:var(--dourado);font-size:11px;letter-spacing:6px;margin:8px 0 2px}
-  .sub{color:var(--cinza);font-size:11px;letter-spacing:5px;margin-bottom:22px}
-  .nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px;margin-bottom:22px;
-       position:sticky;top:0;z-index:5;padding-top:10px;padding-bottom:10px;
-       background:linear-gradient(180deg, rgba(13,10,8,.96) 70%, transparent)}
-  .aba{padding:11px 18px;border-radius:999px;background:var(--carta);border:1px solid var(--borda);
-       color:var(--cinza);cursor:pointer;font-weight:bold;font-size:14px;transition:.15s}
-  .aba:hover{border-color:var(--dourado);color:var(--branco)}
-  .aba.ativa{background:linear-gradient(180deg,var(--dourado2),var(--dourado));color:#191007;border-color:var(--dourado)}
-  .tela{display:none;max-width:640px;margin:0 auto;padding:0 14px 70px}
-  .tela.ativa{display:block;animation:surge .18s ease}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;
+    font-feature-settings:"tnum" 1,"cv11" 1;
+    background:radial-gradient(1200px 520px at 50% -160px,rgba(230,194,122,.10),transparent 62%),var(--bg) fixed}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.035;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  /* topo */
+  .topo{max-width:1180px;margin:0 auto;padding:26px 20px 10px;display:flex;align-items:center;gap:14px}
+  .topo .logo{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font:800 22px "Inter Tight",sans-serif;color:#1a1206;
+    background:linear-gradient(160deg,var(--gold2),var(--gold) 60%,#b88d45);box-shadow:0 8px 24px -8px rgba(230,194,122,.6);flex:none}
+  .topo h1{font:700 26px "Inter Tight",Inter,sans-serif;letter-spacing:-.015em}
+  .topo h1 span{color:var(--gold)}
+  .sub{color:var(--muted);font-size:12px;letter-spacing:.16em;font-weight:600;margin-top:3px}
+  .orn{display:none}
+
+  /* abas */
+  .nav{max-width:1180px;margin:0 auto 22px;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:10px 20px;position:sticky;top:0;z-index:5;
+    background:rgba(9,9,11,.92);box-shadow:0 0 0 100vmax rgba(9,9,11,.92);clip-path:inset(0 -100vmax);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+  .nav::-webkit-scrollbar{display:none}
+  .aba{flex:none;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line);
+    color:var(--muted);cursor:pointer;font-weight:600;font-size:13.5px;transition:.15s;display:inline-flex;align-items:center;gap:7px}
+  .aba:hover{border-color:rgba(255,255,255,.2);color:var(--text)}
+  .aba.ativa{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1206;border-color:transparent;box-shadow:0 10px 26px -12px rgba(230,194,122,.8)}
+  #abaSair{margin-left:auto}
+  .tela{display:none;max-width:760px;margin:0 auto;padding:0 20px 70px}
+  #t-banco{max-width:1180px}
+  .tela.ativa{display:block;animation:surge .2s ease}
   @keyframes surge{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
-  .cartao{background:linear-gradient(180deg,var(--carta2),var(--carta));border:1px solid var(--borda);
-          border-radius:18px;padding:24px;margin-bottom:16px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
-  h2{font-family:Georgia,serif;font-size:19px;margin-bottom:6px}
-  .dica{color:var(--cinza);font-size:13px;line-height:1.5;margin-bottom:10px}
-  label{display:block;font-size:11px;letter-spacing:2px;color:var(--cinza);margin:14px 0 5px}
-  input,select,textarea{width:100%;padding:13px;border-radius:12px;border:1px solid var(--borda);
-    background:#0b0806;color:var(--branco);font-size:16px;outline:none;transition:.15s}
-  input:focus,textarea:focus{border-color:var(--dourado)}
-  textarea{min-height:74px;font-size:14px}
-  .botao{width:100%;margin-top:18px;padding:16px;border:none;border-radius:14px;cursor:pointer;
-    background:linear-gradient(180deg,var(--dourado2),var(--dourado));color:#191007;font-weight:bold;
-    font-size:16px;letter-spacing:1px;box-shadow:0 6px 18px rgba(212,168,83,.22);transition:.15s}
+
+  /* cartões */
+  .cartao{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));border:1px solid var(--line2);
+    border-radius:24px;padding:28px 30px;margin-bottom:16px;box-shadow:0 30px 80px -50px rgba(0,0,0,.9)}
+  .cartao::before{content:"";position:absolute;left:40px;right:40px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,236,200,.35),transparent)}
+  h2{font:700 24px "Inter Tight",Inter,sans-serif;letter-spacing:-.01em;margin-bottom:6px}
+  .dica{color:var(--muted);font-size:13.5px;line-height:1.55;margin-bottom:10px}
+  .dica b{color:#d7d2c8}
+  label{display:block;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 0 7px}
+  input,select,textarea{width:100%;padding:0 15px;height:50px;border-radius:13px;border:1px solid var(--line2);
+    background:var(--campo);color:var(--text);font:500 16px Inter,system-ui,sans-serif;outline:none;transition:border-color .15s,box-shadow .15s}
+  input::placeholder,textarea::placeholder{color:var(--dim)}
+  input:focus,textarea:focus,select:focus{border-color:rgba(230,194,122,.7);box-shadow:0 0 0 4px rgba(230,194,122,.12)}
+  input[type=checkbox]{height:auto}
+  input[type=file]{padding:12px 15px;height:auto;font-size:14px}
+  textarea{min-height:96px;padding:12px 15px;font-size:14px;height:auto}
+  .botao{width:100%;margin-top:22px;min-height:56px;padding:14px;border:none;border-radius:15px;cursor:pointer;
+    background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1206;font:800 16px "Inter Tight",Inter,sans-serif;
+    letter-spacing:.04em;box-shadow:0 14px 34px -14px rgba(230,194,122,.75),inset 0 1px 0 rgba(255,255,255,.4);transition:.15s}
   .botao:hover{transform:translateY(-1px)}
-  .botao:disabled{opacity:.5;transform:none}
-  .botao.secund{background:transparent;border:1px solid var(--borda);color:var(--cinza);
-    font-size:13px;padding:11px;box-shadow:none}
-  .mini{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;font-size:13px;
-    background:linear-gradient(180deg,var(--dourado2),var(--dourado));color:#191007;white-space:nowrap}
-  .mini.ok{background:var(--verde-esc);color:#7fd9a4;border:1px solid #1e5c38}
-  .mini.fantasma{background:transparent;border:1px solid var(--borda);color:var(--cinza)}
-  .msg{margin-top:14px;font-size:14px;line-height:1.6;color:var(--cinza);white-space:pre-line}
-  .msg b{color:var(--branco)}
-  .duas{display:flex;gap:12px}.duas>div{flex:1}
+  .botao:disabled{opacity:.45;transform:none}
+  .botao.secund{background:transparent;border:1px solid var(--line2);color:var(--muted);font:600 13px Inter,sans-serif;min-height:44px;padding:11px;box-shadow:none}
+  .mini{height:44px;padding:0 18px;border:none;border-radius:12px;cursor:pointer;font:700 13px Inter,sans-serif;letter-spacing:.03em;
+    background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1206;white-space:nowrap}
+  .mini.ok{background:rgba(61,220,132,.10);color:#8df0b8;border:1px solid rgba(61,220,132,.35)}
+  .mini.fantasma{background:rgba(255,255,255,.03);border:1px solid var(--line2);color:var(--muted)}
+  .mini.fantasma:hover{color:var(--text);border-color:rgba(255,255,255,.22)}
+  .msg{margin-top:14px;font-size:14px;line-height:1.6;color:var(--muted);white-space:pre-line}
+  .msg b{color:var(--text)}
+  .duas{display:flex;gap:14px}.duas>div{flex:1}
+
+  /* emitir — prévia em destaque */
+  #vlPrevia{margin:14px 0 4px;padding:16px 18px;border-radius:16px;border:1px solid rgba(230,194,122,.35);
+    background:radial-gradient(120% 140px at 10% -40px,rgba(230,194,122,.16),transparent 70%),rgba(230,194,122,.04);
+    color:#d7d2c8;font-size:16px}
+  #vlPrevia:empty{display:none}
+  #vlPrevia b{font:800 22px "Inter Tight",Inter,sans-serif;color:var(--gold)}
+  #vlValor{font:800 22px "Inter Tight",Inter,sans-serif}
+  #vlQtd{font:800 22px "Inter Tight",Inter,sans-serif}
+
   /* parceiros */
-  .parc{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid #241c14}
-  .parc:last-of-type{border-bottom:none}
+  .parc{display:flex;align-items:center;gap:12px;padding:14px 14px;border:1px solid var(--line);border-radius:14px;margin-top:8px;background:rgba(255,255,255,.02)}
   .parc .info{flex:1;min-width:0}
-  .parc .nome{font-weight:bold;font-size:15px}
-  .parc .valor{color:var(--dourado);font-size:13px;margin-top:2px}
-  .parc .feito{font-size:11px;color:#7fd9a4;margin-top:2px}
+  .parc .nome{font-weight:700;font-size:15px}
+  .parc .valor{color:var(--gold);font-size:13px;margin-top:2px;font-weight:600}
+  .parc .feito{font-size:11.5px;color:#8df0b8;margin-top:3px}
+  .parc input[type=number]{height:44px}
+
   /* banco de emitidos */
-  .filtros{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-  .chip{padding:8px 14px;border-radius:999px;border:1px solid var(--borda);background:transparent;
-    color:var(--cinza);font-size:12px;font-weight:bold;cursor:pointer}
-  .chip.ativa{background:var(--dourado);color:#191007;border-color:var(--dourado)}
-  .cup{background:#14100c;border:1px solid var(--borda);border-radius:14px;padding:16px;margin-bottom:10px;
-       display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-  .cup .cod{font-family:Consolas,monospace;font-size:17px;font-weight:bold;letter-spacing:2px;color:var(--dourado)}
-  .cup .quem{flex:1;min-width:140px}
-  .cup .quem .n{font-size:14px;font-weight:bold}
-  .cup .quem .d{font-size:12px;color:var(--cinza);margin-top:3px;line-height:1.45}
-  .cup .rs{font-family:Georgia,serif;font-size:20px;font-weight:bold}
-  .st{font-weight:bold;padding:5px 12px;border-radius:999px;font-size:11px;letter-spacing:1px;white-space:nowrap}
-  .st.emitido{background:#2b2013;color:var(--dourado)}
-  .st.confirmado{background:#12303d;color:#8cd}
-  .st.usado{background:var(--vermelho-esc);color:#e89090}
-  .st.expirado,.st.cancelado{background:#26221d;color:var(--cinza)}
-  .cup .acoes{display:flex;gap:8px;width:100%;justify-content:flex-end}
+  .filtros{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 16px}
+  .chip{padding:9px 16px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.03);
+    color:var(--muted);font:600 13px Inter,sans-serif;cursor:pointer}
+  .chip.ativa{background:var(--text);color:#111;border-color:var(--text)}
+  #ctBusca{height:54px;font-size:17px}
+  #ctLista{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:10px}
+  #ctLista>.dica{grid-column:1/-1}
+  .cup{position:relative;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:16px;padding:16px 18px 14px 22px;
+       display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;overflow:hidden;transition:border-color .15s}
+  .cup:hover{border-color:rgba(255,255,255,.18)}
+  .cup::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--gold)}
+  .cup:has(.st.usado)::before{background:var(--red)}
+  .cup:has(.st.expirado)::before,.cup:has(.st.cancelado)::before{background:var(--dim)}
+  .cup .cod{font-family:"JetBrains Mono",Consolas,monospace;font-size:15px;font-weight:700;letter-spacing:.12em;color:var(--gold)}
+  .cup .quem{flex:1;min-width:200px}
+  .cup .quem .n{font-size:16px;font-weight:700;margin-top:3px}
+  .cup .quem .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.55}
+  .cup .quem .d b{color:#d7d2c8}
+  .cup .rs{font:800 26px "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+  .st{font-weight:700;padding:6px 12px;border-radius:999px;font-size:11px;letter-spacing:.08em;white-space:nowrap;border:1px solid transparent}
+  .st.emitido{background:rgba(61,220,132,.10);color:#8df0b8;border-color:rgba(61,220,132,.35)}
+  .st.confirmado{background:rgba(120,190,255,.10);color:#9fd0ff;border-color:rgba(120,190,255,.3)}
+  .st.usado{background:rgba(255,77,87,.12);color:#ffb4b8;border-color:rgba(255,77,87,.4)}
+  .st.expirado,.st.cancelado{background:rgba(255,255,255,.04);color:var(--muted);border-color:var(--line2)}
+  .cup .acoes{display:flex;gap:8px;width:100%;justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px}
+  .cup .acoes .mini{height:36px;padding:0 14px;font-size:12.5px}
+
   /* dar baixa */
-  .valida{border-radius:16px;padding:26px 20px;text-align:center;margin-top:16px;border:1px solid var(--borda)}
-  .valida.verde{background:var(--verde-esc);border-color:var(--verde)}
-  .valida.vermelha{background:var(--vermelho-esc);border-color:var(--vermelho)}
-  .valida.neutra{background:#241d12;border-color:#6d5a2e}
-  .selo{font-weight:bold;font-size:14px;letter-spacing:3px;padding:8px 18px;border-radius:999px;display:inline-block}
-  .verde .selo{background:var(--verde);color:#fff}
-  .vermelha .selo{background:var(--vermelho);color:#fff}
-  .neutra .selo{background:#6d5a2e;color:#fff}
-  .valida .vv{font-family:Georgia,serif;font-size:52px;font-weight:bold;margin-top:14px}
+  .valida{position:relative;overflow:hidden;border-radius:22px;padding:26px 24px;text-align:center;margin-top:18px;border:1px solid var(--line2)}
+  .valida.verde{border-color:rgba(61,220,132,.5);background:radial-gradient(130% 260px at 50% -100px,rgba(61,220,132,.28),transparent 70%),rgba(61,220,132,.04);box-shadow:0 40px 90px -50px rgba(61,220,132,.6)}
+  .valida.vermelha{border-color:rgba(255,77,87,.55);background:radial-gradient(130% 260px at 50% -100px,rgba(255,77,87,.28),transparent 70%),rgba(255,77,87,.04);box-shadow:0 40px 90px -50px rgba(255,77,87,.6)}
+  .valida.neutra{border-color:rgba(245,165,36,.5);background:radial-gradient(130% 260px at 50% -100px,rgba(245,165,36,.22),transparent 70%),rgba(245,165,36,.03)}
+  .selo{display:inline-block;font:800 40px "Inter Tight",Inter,sans-serif;letter-spacing:.01em;line-height:1}
+  .verde .selo{color:var(--green);text-shadow:0 0 30px rgba(61,220,132,.45)}
+  .vermelha .selo{color:var(--red);text-shadow:0 0 30px rgba(255,77,87,.45)}
+  .neutra .selo{color:var(--amber)}
+  .valida .vv{font:800 64px "Inter Tight",Inter,sans-serif;letter-spacing:-.03em;margin-top:10px;line-height:1}
+  .vermelha .vv{color:rgba(244,241,234,.4)}
   .valida .nn{font-size:18px;margin-top:6px}
-  .valida .dd{color:var(--cinza);font-size:14px;margin-top:10px;line-height:1.5}
+  .valida .dd{color:var(--muted);font-size:14px;margin-top:12px;line-height:1.55}
+  .valida .dd:empty{display:none}
+  #pinErro{color:#ff8a90;font-weight:600}
+  .valida canvas{border:1.5px dashed rgba(230,194,122,.35)!important;border-radius:14px!important;background:var(--campo)!important}
   #pin{width:210px;margin:16px auto 0;display:block;text-align:center;font-size:26px;letter-spacing:10px}
-  #video{width:100%;border-radius:14px;margin-top:12px;display:none}
+  #bxCodigo,#rpCodigo{height:56px;font-size:20px!important;font-weight:700}
+  #t-baixa .duas .mini,#t-rapida .duas .mini{height:56px;padding:0 22px;font-size:14px}
+  #btnScan,#rpScan{font-size:20px!important}
+  #video{width:100%;border-radius:18px;margin-top:14px;display:none;border:2px solid rgba(230,194,122,.55);box-shadow:0 0 0 6px rgba(230,194,122,.08),0 20px 60px -20px rgba(230,194,122,.4);aspect-ratio:4/3;object-fit:cover;background:#000}
+  #rpVideo{border:2px solid rgba(230,194,122,.55)}
   /* de quem é o vale (caso BQ-AFK7Z 20/10) */
-  .dono-vale{margin:18px 0 6px;padding:16px 12px;border-radius:14px;background:#0b0806;border:2px solid var(--dourado);text-align:center}
-  .dono-t{font-family:Arial,sans-serif;font-size:12px;font-weight:bold;letter-spacing:3px;color:var(--dourado)}
-  .dono-n{font-family:Arial,sans-serif;font-weight:bold;font-size:30px;line-height:1.15;margin-top:6px;color:#fff;word-break:break-word}
+  .dono-vale{margin:16px 0 6px;padding:16px 14px;border-radius:18px;background:rgba(0,0,0,.38);border:1.5px solid rgba(230,194,122,.55);text-align:center}
+  .dono-t{font-size:11.5px;font-weight:700;letter-spacing:.2em;color:var(--gold)}
+  .dono-n{font:800 28px "Inter Tight",Inter,sans-serif;line-height:1.12;margin-top:6px;color:#fff;word-break:break-word;letter-spacing:-.01em}
   .dono-g{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
-  .dono-g span{font-family:Arial,sans-serif;font-size:13px;font-weight:bold;padding:5px 10px;border-radius:999px;background:#241d12;color:var(--branco)}
-  .dono-g .sit-ok{background:var(--verde);color:#fff}
-  .dono-g .sit-usado{background:var(--vermelho);color:#fff}
-  .alerta-parc{margin-top:10px;padding:12px;border-radius:11px;background:#4a3d05;border:2px solid #f2c94c;color:#ffe48a;
-    font-family:Arial,sans-serif;font-size:15px;font-weight:bold;line-height:1.4;text-align:center}
-  .confirma-armado{background:#f2c94c !important;color:#1a1300 !important;border:2px solid #fff3b0 !important}
-  .dica-confirma{color:#ffe48a;font-size:13px;margin-top:8px;text-align:center;font-family:Arial,sans-serif}
-  .lembrete-comanda{margin:14px 0 4px;padding:12px;border-radius:11px;background:#3a1d05;border:2px solid #f2994a;color:#ffd2a8;
-    font-family:Arial,sans-serif;font-size:14px;line-height:1.45;text-align:left}
+  .dono-g span{font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line2);color:var(--text)}
+  .dono-g .sit-ok{background:rgba(61,220,132,.14);border-color:rgba(61,220,132,.45);color:#8df0b8}
+  .dono-g .sit-venc{background:rgba(245,165,36,.14);border-color:rgba(245,165,36,.5);color:#ffd08a}
+  .dono-g .sit-usado{background:rgba(255,77,87,.16);border-color:rgba(255,77,87,.5);color:#ffb4b8}
+  .alerta-parc{margin-top:12px;padding:13px 14px;border-radius:14px;background:rgba(245,197,76,.10);border:1.5px solid rgba(245,197,76,.6);color:#ffe48a;
+    font-size:15px;font-weight:600;line-height:1.45;text-align:center}
+  .confirma-armado{background:linear-gradient(180deg,#ffe27a,#f2c94c)!important;color:#1a1300!important;
+    box-shadow:0 0 0 4px rgba(242,201,76,.25),0 14px 34px -12px rgba(242,201,76,.8)!important}
+  .dica-confirma{color:#ffe48a;font-size:13.5px;margin-top:10px;text-align:center;font-weight:600}
+  .lembrete-comanda{margin:14px 0 6px;padding:13px 15px;border-radius:14px;background:rgba(245,165,36,.08);border:1px solid rgba(245,165,36,.35);color:#ffd9a3;
+    font-size:13.5px;line-height:1.5;text-align:left}
   .lembrete-comanda b{color:#fff}
-  .rp-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--borda);border-radius:11px;margin-top:8px;background:#14100c}
-  .rp-item .cod{font-family:Consolas,monospace;font-weight:bold;letter-spacing:2px;color:var(--dourado);flex:0 0 auto}
-  .rp-item .inf{flex:1;font-size:13px;color:var(--cinza);min-width:0;overflow-wrap:anywhere}
-  .rp-item.ruim{border-color:var(--vermelho);background:var(--vermelho-esc)}
-  .rp-item.bom{border-color:#1e5c38}
-  .rp-item button{flex:0 0 auto;background:transparent;border:1px solid var(--borda);color:var(--cinza);border-radius:8px;padding:6px 10px;cursor:pointer}
-  #telaLogin{max-width:400px;margin:40px auto;padding:0 14px}
-  .rodape{text-align:center;color:#564c40;font-size:11px;padding:20px;letter-spacing:1px}
+  .rp-item{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line2);border-radius:12px;margin-top:8px;background:rgba(255,255,255,.025)}
+  .rp-item .cod{font-family:"JetBrains Mono",Consolas,monospace;font-weight:700;letter-spacing:.1em;color:var(--gold);flex:0 0 auto}
+  .rp-item .inf{flex:1;font-size:13px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+  .rp-item.ruim{border-color:rgba(255,77,87,.5);background:rgba(255,77,87,.08)}
+  .rp-item.bom{border-color:rgba(61,220,132,.35)}
+  .rp-item button{flex:0 0 auto;background:transparent;border:1px solid var(--line2);color:var(--muted);border-radius:9px;padding:6px 10px;cursor:pointer}
+  #telaLogin{max-width:420px;margin:50px auto;padding:0 16px}
+  .rodape{text-align:center;color:var(--dim);font-size:11.5px;padding:24px;letter-spacing:.1em}
+  @media (max-width:640px){
+    .topo{padding:18px 14px 6px}.topo h1{font-size:20px}.nav{padding:8px 14px}.tela{padding:0 12px 60px}
+    .cartao{padding:20px 18px;border-radius:20px}#ctLista{grid-template-columns:1fr}#abaSair{margin-left:0}
+    .valida .vv{font-size:54px}
+    #bxCodigo,#rpCodigo{font-size:17px!important;letter-spacing:1px!important;padding:0 12px}
+    #t-baixa .duas,#t-rapida .duas{gap:8px}#t-baixa .duas .mini,#t-rapida .duas .mini{padding:0 14px}
+  }
+  /* ================= v3: UMA TELA SÓ (11/12) ================= */
+  .n{font-family:"Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:12px;padding:14px 22px 16px;max-width:1680px;margin:0 auto}
+  #app[style*="block"]{display:flex!important}   /* o boot liga o app com display:block — aqui vira a coluna de 1 tela */
+  .hdr{flex:none;display:flex;align-items:center;gap:12px}
+  .hdr .logo{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font:800 19px "Inter Tight",sans-serif;color:#1a1206;
+    background:linear-gradient(160deg,var(--gold2),var(--gold) 60%,#b88d45);box-shadow:0 8px 24px -8px rgba(230,194,122,.6)}
+  .hdr h1{font:700 21px "Inter Tight",Inter,sans-serif;letter-spacing:-.015em}.hdr h1 span{color:var(--gold)}
+  .hdr .sub{font-size:10.5px;margin-top:1px}
+  .hdr .sp{flex:1}
+  .hdr .aba{padding:8px 13px;font-size:13px}
+  .hdr #abaSair{margin-left:0}
+
+  .kpis{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .k{position:relative;overflow:hidden;border-radius:18px;padding:13px 18px 12px;border:1px solid var(--line2);
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012))}
+  .k::before{content:"";position:absolute;left:24px;right:24px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,236,200,.35),transparent)}
+  .k .l{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .k .v{font-size:34px;font-weight:800;line-height:1.05;margin-top:5px;white-space:nowrap}
+  .k .v small{font-size:.45em;color:var(--muted);font-weight:700;margin-right:.2em;letter-spacing:0}
+  .k .s{font-size:12.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .k .s b{color:#d7d2c8;font-weight:600}
+  .k.gold{border-color:rgba(230,194,122,.42);background:radial-gradient(120% 140px at 20% -50px,rgba(230,194,122,.20),transparent 70%),linear-gradient(180deg,rgba(230,194,122,.06),rgba(255,255,255,.012))}
+  .k.gold .v{color:var(--gold);text-shadow:0 0 30px rgba(230,194,122,.25)}
+  .k.red .v{color:#ff8a90}
+  .k.amber{border-color:rgba(245,165,36,.35)}.k.amber .v{color:#ffc15e}
+  .k.cl{cursor:pointer;transition:border-color .15s,transform .15s}.k.cl:hover{border-color:rgba(255,255,255,.25);transform:translateY(-1px)}
+  .k.cl .l::after{content:"  ›";color:var(--dim)}
+
+  .grade{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 470px;grid-template-rows:minmax(0,1fr);gap:12px}
+  .pan{min-height:0;display:flex;flex-direction:column;border-radius:20px;padding:14px 16px;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01))}
+
+  /* lista */
+  .filt{flex:none;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.9fr);gap:8px}
+  .filt input,.filt select{height:42px;font-size:14px;border-radius:11px;padding:0 12px}
+  .filt select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23e6c27a' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:30px}
+  .filt select.on,.filt input.on{border-color:rgba(230,194,122,.6);background-color:rgba(230,194,122,.06)}
+  #ctBusca{height:42px;font-size:14px}
+  .filt2{flex:none;display:flex;align-items:center;gap:10px;margin:10px 0 8px}
+  .filt2 .filtros{margin:0;flex:1}
+  .filt2 .chip{padding:6px 13px;font-size:12.5px}
+  .conta{font-size:12.5px;color:var(--muted);white-space:nowrap}.conta b{color:var(--text);font-family:"Inter Tight";font-size:14px}
+  .thd,.row{display:grid;grid-template-columns:96px minmax(0,1.5fr) 78px 96px 76px 76px minmax(0,1.25fr);gap:10px;align-items:center;padding:0 12px}
+  .thd{flex:none;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:700;padding-bottom:7px;border-bottom:1px solid var(--line)}
+  .thd .r,.row .vl{text-align:right}
+  .tb{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent;padding-top:5px;margin-right:-6px;padding-right:4px}
+  #ctLista{display:flex;flex-direction:column;gap:3px}
+  .row{height:42px;border-radius:10px;border:1px solid transparent;background:rgba(255,255,255,.02);cursor:pointer;font-size:13px;transition:background .12s,border-color .12s;position:relative}
+  .row::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--gold)}
+  .row.usado::before{background:var(--red)}.row.expirado::before,.row.cancelado::before{background:var(--dim)}
+  .row:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
+  .row.sel{background:rgba(230,194,122,.09);border-color:rgba(230,194,122,.55)}
+  .row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .cd{font-family:"JetBrains Mono",Consolas,monospace;font-weight:700;font-size:12.5px;letter-spacing:.06em;color:var(--gold)}
+  .row .nm{font-weight:600;color:var(--text)}
+  .row .nm i{font-style:normal;color:var(--dim);font-weight:500;margin-left:5px}
+  .row .vl{font:700 15px "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+  .row .dt{color:var(--muted);font-variant-numeric:tabular-nums}
+  .row .dt.alerta{color:#ffc15e;font-weight:600}
+  .row .us{color:var(--muted);font-size:12.5px}
+  .row .st{justify-self:start;padding:4px 9px;font-size:10.5px}
+  #ctLista>.dica{padding:14px}
+  .tb .botao.secund{margin:8px 0 2px}
+
+  /* painel de ação */
+  .acao{padding:12px 16px 14px}
+  .acao .nav{position:static;max-width:none;margin:0 -4px;padding:0 0 10px;background:none;box-shadow:none;clip-path:none;backdrop-filter:none;
+    border-bottom:1px solid var(--line);flex:none;gap:4px;flex-wrap:wrap;overflow:visible}
+  .acao .nav{flex-wrap:nowrap}
+  .acao .aba{padding:7px 10px;font-size:12.5px;border-radius:10px}
+  .telas{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent;padding:12px 4px 4px 0;margin-right:-8px}
+  .acao .tela{max-width:none;padding:0;margin:0}
+  .acao .cartao{background:none;border:none;padding:0;margin:0;box-shadow:none;border-radius:0}
+  .acao .cartao::before{display:none}
+  .acao h2{font-size:19px;margin-bottom:4px}
+  .acao .dica{font-size:12.5px;margin-bottom:6px}
+  .acao label{margin:11px 0 5px;font-size:10.5px}
+  .acao input,.acao select{height:42px;font-size:14.5px;border-radius:11px;padding:0 12px}
+  .acao textarea{min-height:80px;font-size:13px}
+  .acao input[type=file]{padding:9px 12px;height:auto}
+  .acao input[type=checkbox]{height:auto}
+  .acao .duas{gap:10px}
+  .acao .botao{min-height:48px;margin-top:14px;font-size:15px}
+  .acao .mini{height:42px}
+  .acao #vlValor,.acao #vlQtd{font-size:19px}
+  .acao #vlPrevia{margin:10px 0 2px;padding:11px 14px;font-size:14px}
+  .acao #vlPrevia b{font-size:18px}
+  .acao .parc{padding:10px 12px;margin-top:6px}
+  .acao .parc input[type=number]{height:38px;width:56px!important}
+  .acao .parc .mini{height:38px;padding:0 12px}
+  .acao #bxCodigo{height:46px;font-size:17px!important}
+  .acao #t-baixa .duas .mini{height:46px;padding:0 16px}
+  .acao .lembrete-comanda{font-size:12.5px;padding:10px 12px}
+  .acao .valida{padding:16px 14px;margin-top:12px;border-radius:18px}
+  .acao .selo{font-size:30px}
+  .acao .valida .vv{font-size:46px;margin-top:6px}
+  .acao .dono-n{font-size:22px}
+  .acao .dono-vale{margin:12px 0 4px;padding:12px 10px}
+  .acao .valida label{font-size:10.5px}
+  .acao .valida input,.acao .valida select{height:44px}
+  /* ficha do vale clicado */
+  .ficha{margin-top:12px;border:1px solid var(--line2);border-radius:16px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .ficha .fh{display:flex;align-items:center;gap:10px}
+  .ficha .fh .cd{font-family:"JetBrains Mono",Consolas,monospace;font-weight:700;color:var(--gold);letter-spacing:.08em}
+  .ficha .fh .mini{margin-left:auto;height:34px;padding:0 12px;font-size:12px}
+  .ficha .fn{font:700 17px "Inter Tight",Inter,sans-serif;margin-top:4px}
+  .ficha dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:8px;font-size:12.5px}
+  .ficha dt{color:var(--dim)}.ficha dd{color:#d7d2c8;overflow-wrap:anywhere}
+  .ficha .nota{color:#ffe48a}
+  body.so-baixa .kpis,body.so-baixa .lista{display:none}
+  body.so-baixa .grade{grid-template-columns:minmax(0,560px);justify-content:center}
+  @media (min-width:1100px){ html,body{height:100%;overflow:hidden} }
+  @media (max-width:1099px){
+    #app{height:auto;padding:12px}
+    .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grade{grid-template-columns:1fr}
+    .tb{max-height:60vh}
+    .filt{grid-template-columns:1fr 1fr}
+    .thd{display:none}
+    .row{grid-template-columns:84px minmax(0,1fr) 62px 70px;gap:6px;padding:0 8px;height:auto;min-height:44px;font-size:12.5px}
+    .row .nm i{display:none}.row .vl{font-size:13.5px}.row .st{font-size:9.5px;padding:3px 6px}
+    .hdr{flex-wrap:wrap;gap:8px}.hdr .logo{flex:none;width:32px;height:32px;font-size:16px}.hdr h1{font-size:17px;white-space:nowrap}
+    .hdr .sp{flex-basis:100%;height:0}.k .v{font-size:28px}.k .l{font-size:10px}
+    .filt2{flex-wrap:wrap}
+    .row .dt,.row .us{display:none}
+    .hdr .aba{padding:7px 9px;font-size:12px}.hdr .sub{display:none}
+    .telas{overflow:visible}
+  }
 </style>
 </head>
 <body>
   <div class="topo">
-    <h1>Central de <span>Vouchers</span> &amp; <span>Propaganda</span></h1>
-    <div class="orn">◆ ◆ ◆</div>
-    <div class="sub">GRUPO BOTEQUIM · NEXUS</div>
+    <div class="logo">B</div>
+    <div>
+      <h1>Central de <span>Vouchers</span> &amp; Propaganda</h1>
+      <div class="sub">GRUPO BOTEQUIM · USO INTERNO</div>
+    </div>
   </div>
 
   <!-- ============ LOGIN ============ -->
@@ -140,33 +337,75 @@
 
   <!-- ============ APP ============ -->
   <div id="app" style="display:none">
-    <div class="nav">
-      <div class="aba ativa" data-t="vales">🎟️ Emitir</div>
-      <div class="aba" data-t="mensais">📅 Mensais</div>
-      <div class="aba" data-t="propaganda">📣 Propaganda</div>
-      <div class="aba" data-t="banco">🗂️ Emitidos</div>
-      <div class="aba" data-t="baixa">✅ Dar baixa</div>
-      <div class="aba" data-t="rapida" id="abaRapida" style="display:none">⚡ Baixa rápida</div>
-      <a class="aba" href="base.html" style="text-decoration:none">📇 Base de clientes</a>
-      <a class="aba" id="abaCaixinha" href="https://grupobotequim.github.io/" style="text-decoration:none" title="mesmo login">🧾 Caixinha</a>
-      <div class="aba" id="abaSair" title="deslogar">🚪 Sair</div>
-    </div>
+    <!-- v3 (11/12): UMA TELA SÓ — números do mês + lista com filtro (esquerda) + painel de ação (direita) -->
+    <header class="hdr">
+      <div class="logo">B</div>
+      <div><h1>Central de <span>Vouchers</span></h1><div class="sub">GRUPO BOTEQUIM · USO INTERNO</div></div>
+      <div class="sp"></div>
+      <a class="aba lnk" href="base.html" style="text-decoration:none">📇 Base de clientes</a>
+      <a class="aba lnk" id="abaCaixinha" href="https://grupobotequim.github.io/" style="text-decoration:none" title="mesmo login">🧾 Caixinha</a>
+      <div class="aba lnk" id="abaSair" title="deslogar">🚪 Sair</div>
+    </header>
+
+    <section class="kpis">
+      <div class="k"><div class="l" id="kEmitL">EMITIDOS NO MÊS</div><div class="v n" id="kEmit">—</div><div class="s" id="kEmitS">&nbsp;</div></div>
+      <div class="k red cl" data-k="usado" title="ver os usados"><div class="l" id="kUsadL">USADOS NO MÊS</div><div class="v n" id="kUsad">—</div><div class="s" id="kUsadS">&nbsp;</div></div>
+      <div class="k gold cl" data-k="emitido" title="ver os válidos"><div class="l">VALOR EM ABERTO</div><div class="v n" id="kAberto">—</div><div class="s" id="kAbertoS">&nbsp;</div></div>
+      <div class="k amber cl" data-k="vence" title="ver os que vencem em 30 dias"><div class="l">VENCEM EM 30 DIAS</div><div class="v n" id="kVence">—</div><div class="s" id="kVenceS">&nbsp;</div></div>
+    </section>
+
+    <main class="grade">
+      <!-- ---- LISTA (tudo que já foi gerado) ---- -->
+      <section class="pan lista" id="t-banco">
+        <div class="filt">
+          <input id="ctBusca" placeholder="🔎 código ou nome…" autocomplete="off">
+          <select id="fParc"><option value="">Todos os parceiros</option></select>
+          <select id="fCasa"><option value="">Todas as casas</option></select>
+          <select id="fMes"><option value="">Todos os meses</option></select>
+        </div>
+        <div class="filt2">
+          <div class="filtros">
+            <button class="chip ativa" data-f="">Todos</button>
+            <button class="chip" data-f="emitido">Válidos</button>
+            <button class="chip" data-f="usado">Usados</button>
+            <button class="chip" data-f="expirado">Expirados</button>
+            <button class="chip" data-f="vence">Vencem em 30d</button>
+          </div>
+          <div class="conta" id="ctConta"></div>
+        </div>
+        <div class="thd"><span>Código</span><span>De quem</span><span class="r">Valor</span><span>Situação</span><span>Emitido</span><span>Vale até</span><span>Uso</span></div>
+        <div class="tb" id="tbScroll">
+          <div id="ctLista"></div>
+          <button class="botao secund" id="btnCtMais">carregar mais</button>
+        </div>
+      </section>
+
+      <!-- ---- PAINEL DE AÇÃO ---- -->
+      <aside class="pan acao">
+        <div class="nav">
+          <div class="aba ativa" data-t="vales">Emitir</div>
+          <div class="aba" data-t="mensais">Mensais</div>
+          <div class="aba" data-t="propaganda">Propaganda</div>
+          <div class="aba" data-t="baixa">Dar baixa</div>
+          <div class="aba" data-t="rapida" id="abaRapida" style="display:none" title="baixa rápida (escritório)">⚡ Rápida</div>
+        </div>
+        <div class="telas">
 
     <!-- ---- EMITIR VALE ---- -->
     <div class="tela ativa" id="t-vales">
       <div class="cartao">
         <h2>Novo vale-presente</h2>
-        <div class="dica">Gera o PDF na hora, já registrado no banco com QR que valida nas casas.
-        O valor é o <b>TOTAL</b> e a quantidade é <b>em quantos vouchers dividir</b> esse total.</div>
+        <div class="dica">O valor é o <b>TOTAL</b> e a quantidade é <b>em quantos vouchers dividir</b>. Gera o PDF já registrado no banco.</div>
         <div class="duas">
           <div><label>VALOR TOTAL (R$)</label><input id="vlValor" type="number" value="50"></div>
           <div><label>÷ EM QUANTOS VOUCHERS</label><input id="vlQtd" type="number" value="1" min="1" max="30"></div>
         </div>
         <div class="dica" id="vlPrevia"></div>
         <label>NOME (opcional — vale nominal)</label><input id="vlNome" placeholder="vazio = ao portador">
-        <label>VALIDADE (dias)</label><input id="vlDias" type="number" value="90">
-        <label>MOTIVO (obrigatório — fica gravado com teu login)</label>
-        <input id="vlMotivo" placeholder="ex.: brinde cliente VIP, ação de sábado…">
+        <div class="duas">
+          <div style="flex:0 0 120px"><label>VALIDADE (dias)</label><input id="vlDias" type="number" value="90"></div>
+          <div><label>MOTIVO (obrigatório)</label><input id="vlMotivo" placeholder="ex.: brinde cliente VIP…"></div>
+        </div>
         <button class="botao" id="btnVales">🎟️ GERAR PDF</button>
         <div class="msg" id="vlMsg"></div>
       </div>
@@ -175,17 +414,15 @@
     <!-- ---- MENSAIS ---- -->
     <div class="tela" id="t-mensais">
       <div class="cartao">
-        <h2>Permuta mensal</h2>
-        <label>MÊS DA CAMPANHA</label><select id="mesSel"></select>
-        <div class="dica"><b>Marque</b> quem você quer gerar (ou use o GERAR de cada um), escolha em
-        <b>÷ quantos</b> vouchers dividir o valor do mês e aperte o botão. Sai <b>1 PDF por parceiro</b>
-        com todos os vouchers dele dentro (desmarcando o seletor lá embaixo, sai 1 arquivo por vale).
-        Validade fixa de <b>6 meses</b>. Quem já gerou no mês fica <b>🔒 travado</b> — o botão só baixa
-        os mesmos vouchers de novo; emitir dobrado é bloqueado até pelo servidor.</div>
+        <div class="duas" style="align-items:flex-end">
+          <div><h2>Permuta mensal</h2></div>
+          <div style="flex:0 0 170px"><select id="mesSel"></select></div>
+        </div>
+        <div class="dica">Marque quem gerar e em <b>÷ quantos</b> dividir o mês. Validade fixa de <b>6 meses</b>. Quem já gerou fica <b>🔒 travado</b> (só baixa os mesmos PDFs) — o servidor também bloqueia emitir dobrado.</div>
         <div id="listaParc">carregando…</div>
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:13px">
           <input type="checkbox" id="mesJuntar" checked style="width:16px;height:16px;accent-color:var(--dourado)">
-          Juntar em <b>&nbsp;1 PDF por parceiro&nbsp;</b> (desmarque pra baixar 1 arquivo por vale)
+          Juntar em <b>&nbsp;1 PDF por parceiro&nbsp;</b> (desmarque = 1 arquivo por vale)
         </label>
         <label>MOTIVO (obrigatório — fica gravado com teu login)</label>
         <input id="mesMotivo" placeholder="ex.: permuta de mídia do mês">
@@ -212,7 +449,7 @@
 Unidade 2 — endereço aqui
 Unidade 3 — endereço aqui
 Unidade 4 — endereço aqui</textarea>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;letter-spacing:0">
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;letter-spacing:0;text-transform:none">
           <input type="checkbox" id="ppPrimeiro" checked style="width:auto"> 1º contato (botão "não quero receber" visível)
         </label>
         <label>MOTIVO (obrigatório — fica gravado com teu login)</label>
@@ -222,40 +459,23 @@ Unidade 4 — endereço aqui</textarea>
       </div>
     </div>
 
-    <!-- ---- BANCO DE EMITIDOS ---- -->
-    <div class="tela" id="t-banco">
-      <div class="cartao">
-        <h2>Tudo que já foi gerado</h2>
-        <input id="ctBusca" placeholder="🔎 buscar código ou nome…">
-        <div class="filtros">
-          <button class="chip ativa" data-f="">Todos</button>
-          <button class="chip" data-f="emitido">Válidos</button>
-          <button class="chip" data-f="usado">Usados</button>
-          <button class="chip" data-f="expirado">Expirados</button>
-        </div>
-        <div id="ctLista"></div>
-        <button class="botao secund" id="btnCtMais">carregar mais</button>
-      </div>
-    </div>
-
-    <!-- ---- DAR BAIXA ---- -->
+    <!-- ---- VALE / DAR BAIXA (detalhe do vale clicado na lista) ---- -->
     <div class="tela" id="t-baixa">
       <div class="cartao">
-        <h2>Dar baixa</h2>
-        <div class="dica">Nas casas: o funcionário escaneia o QR com a câmera do celular e cai nesta
-        mesma tela. Aqui você também pode digitar o código ou usar a câmera.</div>
-        <div class="lembrete-comanda">🧾 <b>Deu vale? Baixa NA HORA, com o cliente na mesa.</b><br>
-        Anote o <b>nº da comanda</b> (obrigatório) e feche a conta no Colibri em <b>CORTESIA/Marketing</b>.
-        Sem o nº certo o vale não fecha com a conta e cai na cobrança da casa.</div>
         <div class="duas">
           <div><input id="bxCodigo" placeholder="BQ-XXXXX" style="text-transform:uppercase;font-family:Consolas,monospace;letter-spacing:3px"></div>
           <div style="flex:0 0 auto;display:flex;gap:8px">
             <button class="mini" id="btnBxBuscar">BUSCAR</button>
-            <button class="mini fantasma" id="btnScan">📷</button>
+            <button class="mini fantasma" id="btnScan" title="ler o QR pela câmera">📷</button>
           </div>
         </div>
         <video id="video" muted playsinline></video>
+        <div class="dica" id="bxVazio" style="margin-top:12px">Toque num vale da lista, digite o código ou use a câmera.</div>
+        <div id="bxFicha"></div>
         <div id="bxResultado"></div>
+        <div class="lembrete-comanda">🧾 <b>Deu vale? Baixa NA HORA, com o cliente na mesa.</b>
+        Anote o <b>nº da comanda</b> (obrigatório) e feche a conta no Colibri em <b>CORTESIA/Marketing</b>.
+        Sem o nº certo o vale não fecha com a conta e cai na cobrança da casa.</div>
       </div>
     </div>
 
@@ -263,10 +483,8 @@ Unidade 4 — endereço aqui</textarea>
     <div class="tela" id="t-rapida">
       <div class="cartao">
         <h2>⚡ Baixa rápida</h2>
-        <div class="dica">Pra baixa <b>atrasada</b> (a casa esqueceu): escolhe casa, o <b>dia em que o vale foi usado</b>
-        e o nº da comanda, junta todos os códigos dessa comanda e finaliza de uma vez. Fica gravado que foi baixa
-        rápida, com teu login, a data do uso informada e a hora em que você lançou. <b>Tudo ou nada</b>: se 1 código
-        não estiver válido, nenhum é baixado.</div>
+        <div class="dica">Pra baixa <b>atrasada</b> (a casa esqueceu): casa, <b>dia em que o vale foi usado</b>, nº da comanda e todos os códigos dela.
+        Fica gravado que foi baixa rápida, com teu login. <b>Tudo ou nada</b>: se 1 código não estiver válido, nenhum é baixado.</div>
         <label>CASA</label><select id="rpCasa"></select>
         <div class="duas">
           <div><label>DIA DO USO</label><input id="rpDia" type="date"></div>
@@ -293,8 +511,10 @@ Unidade 4 — endereço aqui</textarea>
       </div>
     </div>
 
+        </div>
+      </aside>
+    </main>
   </div>
-  <div class="rodape">NEXUS · GRUPO BOTEQUIM — uso interno</div>
 
 <script>
 const SB_URL  = "https://kuyhkltbwlkvtgbabscv.supabase.co";
@@ -331,6 +551,7 @@ async function boot(){
   const { data } = await sb.auth.getSession();
   if(!data.session) return;
   $("telaLogin").style.display="none"; $("app").style.display="block";
+  document.querySelector(".topo").style.display = "none";   // v3: o topo do app já tem a marca
   // agência só vê o CRM — o servidor já trava (migration 19); aqui só leva pra lá
   const { data: nivel } = await sb.rpc("crm_nivel");
   if(nivel === "agencia"){ location.replace("base.html"); return; }
@@ -341,10 +562,12 @@ async function boot(){
       // casa fica com: Dar baixa, a ponte pra Caixinha (mesmo login) e Sair
       if(a.dataset.t !== "baixa" && a.id !== "abaSair" && a.id !== "abaCaixinha") a.style.display = "none";
     });
+    document.body.classList.add("so-baixa");   // v3: casa não vê lista nem números (o servidor já não entrega)
     document.querySelector('.aba[data-t="baixa"]').click();
     return;
   }
-  carregarParceiros(); carregarBanco(true);
+  montaFiltros();
+  carregarParceiros(); carregarBanco(true); carregarKpis();
   // ⚡ baixa rápida: só aparece pra quem o servidor deixa (admin do escritório); casa/agência nunca
   sb.rpc("crm_pode_baixa_rapida").then(({ data }) => { if(data === true) $("abaRapida").style.display = ""; });
 }
@@ -581,6 +804,7 @@ $("btnVales").onclick = async () => {
   $("vlMsg").innerHTML = "<b>" + data.length + " vale(s) gerado(s) ✔</b> — total " + fmtRS(valor) + "\n" +
     data.map(c => c.codigo + " — " + fmtRS(c.valor)).join("\n");
   $("btnVales").disabled = false;
+  atualizaLista();
 };
 // prévia ao vivo: mostra quanto sai em cada voucher antes de gerar
 function previaVales(){
@@ -633,7 +857,7 @@ async function carregarParceiros(){
       .eq("campanhas.nome", "Permuta mensal " + mesSelChave())
   ]);
   if(error){ $("listaParc").textContent = "erro: " + error.message; return; }
-  PARCEIROS = parc; FEITOS = {};
+  PARCEIROS = parc; FEITOS = {}; preencheFiltroParceiros(parc);
   (jaFeitos||[]).forEach(c => {
     const base = c.nome.replace(/\s*\(\d+\/\d+\)\s*$/, "");
     (FEITOS[base] = FEITOS[base] || []).push(c);
@@ -716,7 +940,7 @@ async function gerarMensal(p, botao){
     " já existia(m) (mesmo código, baixado de novo) ✔</b>\n" +
     resultado.map(c => c.codigo + " — " + c.nome + " — " + fmtRS(c.valor)).join("\n");
   $("btnMes").disabled = false;
-  carregarParceiros();
+  carregarParceiros(); atualizaLista();
 }
 $("btnMes").onclick = () => {
   // gera SÓ os parceiros marcados no checkbox (os travados 🔒 ficam de fora)
@@ -757,7 +981,7 @@ $("btnProp").onclick = async () => {
     url: "https://wa.me/" + wpp + "?text=" + encodeURIComponent("SAIR - " + c.codigo) });
   await montaPdf(isca, pg2, c.codigo,
     (nome ? semAcento(nome) : "Botequim") + "-seu-premio-de-R" + valor + ".pdf", links);
-  $("ppMsg").innerHTML = "<b>Peça gerada ✔</b> Código " + c.codigo + " — QR valida nas casas.";
+  $("ppMsg").innerHTML = "<b>Peça gerada ✔</b> Código " + c.codigo + " — QR valida nas casas."; atualizaLista();
   $("btnProp").disabled = false;
 };
 
@@ -782,59 +1006,134 @@ function ordenaEmitidos(lista){
         || a.codigo.localeCompare(b.codigo);
   });
 }
-document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
-  document.querySelectorAll(".chip").forEach(x => x.classList.remove("ativa"));
-  c.classList.add("ativa"); ctFiltro = c.dataset.f; carregarBanco(true);
-});
+// ---- v3 (11/12): filtros rápidos (parceiro, casa, situação, mês, busca) + lista densa + números do mês ----
+const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+const daquiSP = dias => new Date(Date.now() + dias*864e5).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+let ctSel = "";
+function montaFiltros(){
+  const fm = $("fMes"); if(fm.options.length > 1) return;
+  const hoje = new Date();
+  for(let d = 0; d < 12; d++){
+    const dt = new Date(hoje.getFullYear(), hoje.getMonth() - d, 1);
+    const o = document.createElement("option");
+    o.value = dt.getFullYear() + "-" + String(dt.getMonth()+1).padStart(2,"0");
+    o.textContent = MESES[dt.getMonth()] + "/" + dt.getFullYear();
+    fm.appendChild(o);
+  }
+  // casas: as mesmas que o servidor libera pra este login
+  sb.rpc("crm_casas_para_baixa").then(({ data }) => {
+    $("fCasa").innerHTML = "<option value=''>Todas as casas</option>" +
+      (data||[]).map(c => "<option value='" + valeEsc(c.id) + "'>" + valeEsc(c.nome) + "</option>").join("");
+  });
+  ["fParc","fCasa","fMes"].forEach(id => $(id).onchange = () => { marcaFiltros(); carregarBanco(true); });
+}
+function preencheFiltroParceiros(lista){
+  const fp = $("fParc"); if(fp.options.length > 1 || !lista || !lista.length) return;
+  fp.innerHTML = "<option value=''>Todos os parceiros</option>" +
+    lista.map(p => "<option value=\"" + valeEsc(p.nome) + "\">" + valeEsc(p.nome) + "</option>").join("");
+}
+function marcaFiltros(){ ["fParc","fCasa","fMes","ctBusca"].forEach(id => $(id).classList.toggle("on", !!$(id).value.trim())); }
+function setSituacao(f){
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("ativa", x.dataset.f === f));
+  ctFiltro = f; carregarBanco(true);
+}
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => setSituacao(c.dataset.f));
+document.querySelectorAll(".k.cl").forEach(k => k.onclick = () => setSituacao(k.dataset.k));
+
+async function carregarKpis(){
+  const { data, error } = await sb.from("cupons").select("status,valor,validade,emitido_em,usado_em").limit(10000);
+  if(error || !data) return;
+  const ini = new Date(); ini.setDate(1); ini.setHours(0,0,0,0);
+  const fim = new Date(ini.getFullYear(), ini.getMonth()+1, 1);
+  const noMes = d => d && new Date(d) >= ini && new Date(d) < fim;
+  const soma = l => l.reduce((s,c) => s + Number(c.valor||0), 0);
+  const vivo = c => c.status === "emitido" || c.status === "confirmado";
+  const hoje = hojeSP(), em30 = daquiSP(30);
+  const emit = data.filter(c => noMes(c.emitido_em)), usad = data.filter(c => c.status === "usado" && noMes(c.usado_em));
+  const aberto = data.filter(vivo), vence = aberto.filter(c => c.validade >= hoje && c.validade <= em30);
+  const mes = MESES[ini.getMonth()].toUpperCase();
+  $("kEmitL").textContent = "EMITIDOS EM " + mes; $("kUsadL").textContent = "USADOS EM " + mes;
+  $("kEmit").textContent = emit.length; $("kEmitS").innerHTML = "<b>" + fmtRS(soma(emit)) + "</b> em vales";
+  $("kUsad").textContent = usad.length; $("kUsadS").innerHTML = "<b>" + fmtRS(soma(usad)) + "</b> baixados no mês";
+  $("kAberto").innerHTML = "<small>R$</small>" + Number(soma(aberto)).toLocaleString("pt-BR");
+  $("kAbertoS").innerHTML = "<b>" + aberto.length + "</b> vales válidos circulando";
+  $("kVence").textContent = vence.length; $("kVenceS").innerHTML = "<b>" + fmtRS(soma(vence)) + "</b> · até " + dataBR(em30);
+}
+const atualizaLista = () => { if(document.body.classList.contains("so-baixa")) return; carregarBanco(true); carregarKpis(); };
+
 async function carregarBanco(reset){
   if(reset){ ctPagina = 0; ctItens = []; }
-  const busca = $("ctBusca").value.trim();
+  const busca = $("ctBusca").value.trim(), parc = $("fParc").value, casa = $("fCasa").value, mes = $("fMes").value;
   let q = sb.from("cupons")
     .select("codigo,nome,valor,tipo,status,validade,emitido_em,usado_em,motivo,emitido_por,usado_por_nome,baixa_por,observacao,comanda,casas:casa_uso_id(nome_curto),campanhas(nome)")
     .order("emitido_em", { ascending:false }).order("nome", { ascending:true })
     .range(ctPagina*CT_POR_PAG, ctPagina*CT_POR_PAG + CT_POR_PAG - 1);
-  if(ctFiltro) q = q.eq("status", ctFiltro);
+  if(ctFiltro === "vence") q = q.in("status", ["emitido","confirmado"]).gte("validade", hojeSP()).lte("validade", daquiSP(30));
+  else if(ctFiltro) q = q.eq("status", ctFiltro);
   if(busca) q = q.or("codigo.ilike.%"+busca+"%,nome.ilike.%"+busca+"%");
+  if(parc) q = q.ilike("nome", parc.replace(/[%_,()]/g, "") + "%");
+  if(casa) q = q.eq("casa_uso_id", casa);
+  if(mes){ const [a,m] = mes.split("-").map(Number);
+    q = q.gte("emitido_em", new Date(a, m-1, 1).toISOString()).lt("emitido_em", new Date(a, m, 1).toISOString()); }
   const { data, error } = await q;
-  if(error){ $("ctLista").innerHTML = "<div class='dica'>deu erro ao buscar — tenta de novo (" + error.message + ")</div>"; return; }
+  if(error){ $("ctLista").innerHTML = "<div class='dica'>deu erro ao buscar — tenta de novo (" + valeEsc(error.message) + ")</div>"; return; }
   ctItens = ordenaEmitidos(ctItens.concat(data));
+  const hoje = hojeSP(), em30 = daquiSP(30);
   const html = ctItens.map(c => {
-    const uso = c.usado_em ? "Baixa " + new Date(c.usado_em).toLocaleString("pt-BR",
-      {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) +
-      (c.casas ? " · " + c.casas.nome_curto : "") +
-      (c.usado_por_nome ? " · usado por <b>" + valeEsc(c.usado_por_nome) + "</b>" : "") +
-      (c.baixa_por ? " · baixa feita por " + valeEsc(String(c.baixa_por).split("@")[0]) : "") : "";
-    // notas de conferência (tudo que não é o "baixa: <casa>" automático)
-    const notas = String(c.observacao || "").split(" | ").filter(x => x && !/^baixa: /.test(x));
-    return "<div class='cup'>" +
-      "<div class='quem'><span class='cod'>" + c.codigo + "</span>" +
-      "<div class='n'>" + (c.nome && c.nome !== "—" ? c.nome : "ao portador") + "</div>" +
-      "<div class='d'>emitido " + dataBR(c.emitido_em) + " · vale até " + dataBR(c.validade) +
-      (c.emitido_por ? "<br>por " + c.emitido_por.split("@")[0] +
-        (c.motivo ? " — “" + c.motivo + "”" : "") : "") +
-      (uso ? "<br>" + uso : "") +
-      (c.status === "usado" && c.comanda ? "<br>🧾 Comanda: " + escComanda(c.comanda) : "") +
-      (notas.length ? "<br><span style='color:#ffe48a'>📝 " + valeEsc(notas.join(" · ")) + "</span>" : "") + "</div></div>" +
-      "<div class='rs'>" + (c.valor ? fmtRS(c.valor) : "") + "</div>" +
-      "<span class='st " + c.status + "'>" + c.status.toUpperCase() + "</span>" +
-      "<div class='acoes'>" +
-      (c.tipo === "credito" ? "<button class='mini fantasma' onclick=\"rePdf('" + c.codigo + "'," +
-        Number(c.valor||0) + ",'" + (c.nome && c.nome!=="—" ? c.nome.replace(/'/g,"") : "") + "','" +
-        c.validade + "'," + (c.campanhas && c.campanhas.nome.startsWith("Permuta mensal")) +
-        ")\">⬇ PDF</button>" : "") +
-      "<button class='mini fantasma' onclick=\"verBaixa('" + c.codigo + "')\">✅ dar baixa</button>" +
-      "</div></div>";
+    const pn = parteDoNome(c.nome && c.nome !== "—" ? c.nome : "");
+    const vivo = c.status === "emitido" || c.status === "confirmado";
+    const vence = vivo && c.validade >= hoje && c.validade <= em30;
+    const uso = c.usado_em ? new Date(c.usado_em).toLocaleString("pt-BR", {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) +
+      (c.casas ? " · " + valeEsc(c.casas.nome_curto) : "") + (c.usado_por_nome ? " · " + valeEsc(c.usado_por_nome) : "") : "—";
+    return "<div class='row " + valeEsc(c.status) + (c.codigo === ctSel ? " sel" : "") + "' data-c='" + valeEsc(c.codigo) + "'>" +
+      "<span class='cd'>" + valeEsc(c.codigo) + "</span>" +
+      "<span class='nm'>" + (pn.base ? valeEsc(pn.base) : "ao portador") + (pn.n ? "<i>" + valeEsc((c.nome.match(/\((\d+\/\d+)\)\s*$/)||[])[1] || "") + "</i>" : "") + "</span>" +
+      "<span class='vl'>" + (c.valor ? fmtRS(c.valor) : "") + "</span>" +
+      "<span class='st " + valeEsc(c.status) + "'>" + (c.status === "emitido" ? "VÁLIDO" : c.status === "expirado" ? "VENCIDO" : valeEsc(c.status.toUpperCase())) + "</span>" +
+      "<span class='dt'>" + dataBR(c.emitido_em).slice(0,5) + "</span>" +
+      "<span class='dt" + (vence ? " alerta" : "") + "'>" + dataBR(c.validade) .replace(/\/20(\d\d)$/, "/$1") + "</span>" +
+      "<span class='us'>" + uso + "</span></div>";
   }).join("");
   const alvo = $("ctLista");
   // redesenha a lista inteira já reordenada (senão a página nova entra fora de sequência)
-  alvo.innerHTML = html || "<div class='dica'>nada por aqui ainda.</div>";
+  alvo.innerHTML = html || "<div class='dica'>nada com esse filtro.</div>";
   // menos que a página cheia = última página; some o botão em vez de clicar e não acontecer nada
   const acabou = data.length < CT_POR_PAG;
   $("btnCtMais").style.display = acabou ? "none" : "";
   if(acabou && ctPagina > 0) alvo.innerHTML += "<div class='dica'>isso é tudo — não tem mais nada pra carregar.</div>";
+  const tot = ctItens.reduce((s,c) => s + Number(c.valor||0), 0);
+  $("ctConta").innerHTML = "<b>" + ctItens.length + (acabou ? "" : "+") + "</b> vales · <b>" + fmtRS(tot) + "</b>";
+}
+// clicar na linha = abre o vale no painel da direita (ficha + situação + baixa)
+$("ctLista").addEventListener("click", e => {
+  const r = e.target.closest(".row"); if(!r) return;
+  ctSel = r.dataset.c;
+  document.querySelectorAll("#ctLista .row").forEach(x => x.classList.toggle("sel", x === r));
+  verBaixa(ctSel);
+});
+// ficha do vale (dados que a lista já trouxe: quem emitiu, motivo, comanda, quem deu baixa, notas)
+function fichaDo(codigo){
+  const c = ctItens.find(x => x.codigo === codigo), alvo = $("bxFicha");
+  if(!c){ alvo.innerHTML = ""; return; }
+  const notas = String(c.observacao || "").split(" | ").filter(x => x && !/^baixa: /.test(x));
+  const linha = (k, v) => v ? "<dt>" + k + "</dt><dd>" + v + "</dd>" : "";
+  alvo.innerHTML = "<div class='ficha'><div class='fh'><span class='cd'>" + valeEsc(c.codigo) + "</span>" +
+    (c.campanhas ? "<span class='st " + valeEsc(c.status) + "' style='font-size:10px;padding:3px 8px'>" + valeEsc(c.campanhas.nome) + "</span>" : "") +
+    (c.tipo === "credito" ? "<button class='mini fantasma' id='fichaPdf'>⬇ PDF</button>" : "") + "</div>" +
+    "<div class='fn'>" + (c.nome && c.nome !== "—" ? valeEsc(c.nome) : "ao portador") + "</div><dl>" +
+    linha("Emitido", dataBR(c.emitido_em) + (c.emitido_por ? " por " + valeEsc(c.emitido_por.split("@")[0]) : "")) +
+    linha("Motivo", c.motivo ? "“" + valeEsc(c.motivo) + "”" : "") +
+    linha("Baixa", c.usado_em ? new Date(c.usado_em).toLocaleString("pt-BR", {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) +
+      (c.casas ? " · " + valeEsc(c.casas.nome_curto) : "") + (c.baixa_por ? " · feita por " + valeEsc(String(c.baixa_por).split("@")[0]) : "") : "") +
+    linha("Usado por", c.usado_por_nome ? valeEsc(c.usado_por_nome) : "") +
+    linha("Comanda", c.status === "usado" && c.comanda ? "🧾 " + escComanda(c.comanda) : "") +
+    (notas.length ? "<dt>Nota</dt><dd class='nota'>📝 " + valeEsc(notas.join(" · ")) + "</dd>" : "") + "</dl></div>";
+  const b = $("fichaPdf");
+  if(b) b.onclick = () => pdfVale(c.codigo, Number(c.valor||0), c.nome && c.nome !== "—" ? c.nome : "", c.validade,
+    !!(c.campanhas && c.campanhas.nome.startsWith("Permuta mensal")));
 }
 window.rePdf = (codigo, valor, nome, validade, mensal) => pdfVale(codigo, valor, nome, validade, mensal);
-$("ctBusca").oninput = () => carregarBanco(true);
+$("ctBusca").oninput = () => { marcaFiltros(); carregarBanco(true); };
 $("btnCtMais").onclick = () => { ctPagina++; carregarBanco(false); };
 
 // ==================== DAR BAIXA ====================
@@ -883,7 +1182,7 @@ function valeBlocoDono(info, vale){
       (info.valor ? "<span>" + valeEsc(fmtValeRS(info.valor)) + "</span>" : "") +
       (info.validade ? "<span>vale até " + valeEsc(new Date(info.validade + "T12:00:00").toLocaleDateString("pt-BR")) + "</span>" : "") +
       (vale.n ? "<span>nº " + vale.i + "/" + vale.n + " do lote</span>" : "") +
-      "<span class='" + (usado ? "sit-usado" : "sit-ok") + "'>" + sit + "</span>" +
+      "<span class='" + (usado ? "sit-usado" : (info.status === "emitido" || info.status === "confirmado") ? "sit-ok" : "sit-venc") + "'>" + (info.status === "expirado" ? "VENCIDO" : sit) + "</span>" +
     "</div></div>";
 }
 const fmtValeRS = v => "R$ " + Number(v).toLocaleString("pt-BR", {minimumFractionDigits:0, maximumFractionDigits:2});
@@ -1027,7 +1326,7 @@ function telaBaixa(info, codigo){
         if(r.ok === false && (r.motivo === "whatsapp" || r.motivo === "cpf")){
           $("pinErro").textContent = r.motivo === "cpf" ? "CPF inválido." : "WhatsApp inválido.";
           b.disabled = false; b.textContent = "DAR BAIXA"; return; }
-        telaBaixa(r, codigo); navigator.vibrate && navigator.vibrate(120);
+        telaBaixa(r, codigo); navigator.vibrate && navigator.vibrate(120); atualizaLista();
       }catch(e){ $("pinErro").textContent = "Falhou: " + (e.message||e); b.disabled = false; b.textContent = "DAR BAIXA"; }
     };
   }
@@ -1040,6 +1339,7 @@ async function consultarBaixa(){
   codigo = "BQ-" + codigo;
   $("bxCodigo").value = codigo;
   $("bxResultado").innerHTML = "<div class='msg'>consultando…</div>";
+  $("bxVazio").style.display = "none"; fichaDo(codigo);   // v3: ficha do vale (se veio da lista)
   try{ telaBaixa(await rpcPub("crm_consultar_cupom", { p_codigo: codigo }), codigo); }
   catch(e){ $("bxResultado").innerHTML = "<div class='msg'>sem conexão — tenta de novo.</div>"; }
 }
@@ -1185,7 +1485,7 @@ async function rpFinalizar(){
       const q = new Date(r.quando).toLocaleString("pt-BR", { timeZone:"America/Sao_Paulo", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
       $("rpMsg").innerHTML = "✅ <b>" + r.qtd + " vale(s) baixado(s)</b> — " + fmtRS(r.total) + " · " + valeEsc(r.casa) + " · comanda <b>" + valeEsc(r.comanda) +
         "</b> · uso " + q + (r.hora_informada ? "" : " (sem hora)") + ".\nO conferidor liga com a conta do Colibri em até ~5 min.";
-      RP.itens = []; $("rpCodigo").value = ""; rpRender(); navigator.vibrate && navigator.vibrate(120);
+      RP.itens = []; $("rpCodigo").value = ""; rpRender(); navigator.vibrate && navigator.vibrate(120); atualizaLista();
       return;
     }
     if(r.itens){
