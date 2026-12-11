@@ -193,6 +193,12 @@
   .hdr h1{font:700 21px "Inter Tight",Inter,sans-serif;letter-spacing:-.015em}.hdr h1 span{color:var(--gold)}
   .hdr .sub{font-size:10.5px;margin-top:1px}
   .hdr .sp{flex:1}
+.mesa-num{font:800 30px "Inter Tight",Inter,sans-serif!important;letter-spacing:.1em;text-align:center;padding:12px!important;border-width:2px!important}
+.mesa-num:placeholder-shown{border-color:rgba(245,165,36,.7)!important}
+.colsel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#bfb3a0}
+.colsel .cs{padding:5px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);white-space:nowrap}
+.colsel .cs.ok{border-color:rgba(52,199,89,.35)}.colsel .cs.lento{border-color:rgba(245,165,36,.45)}.colsel .cs.off{border-color:rgba(255,90,90,.45)}
+.us .cf{margin-right:4px}
   .hdr .aba{padding:8px 13px;font-size:13px}
   .hdr #abaSair{margin-left:0}
 
@@ -352,6 +358,7 @@
       <div class="logo">B</div>
       <div><h1>Central de <span>Vouchers</span></h1><div class="sub">GRUPO BOTEQUIM · USO INTERNO</div></div>
       <div class="sp"></div>
+      <div class="colsel" id="colSelos" title="o robô lê o banco do Colibri de cada casa e confere cada baixa"></div>
       <a class="aba lnk" href="base.html" style="text-decoration:none">📇 Base de clientes</a>
       <a class="aba lnk" id="abaCaixinha" href="https://grupobotequim.github.io/" style="text-decoration:none" title="mesmo login">🧾 Caixinha</a>
       <div class="aba lnk" id="abaSair" title="deslogar">🚪 Sair</div>
@@ -380,6 +387,7 @@
             <button class="chip" data-f="usado">Usados</button>
             <button class="chip" data-f="expirado">Expirados</button>
             <button class="chip" data-f="vence">Vencem em 30d</button>
+            <button class="chip" data-f="colibri" id="chipCol" title="baixa sem desconto no Colibri ou mesa/comanda que não existe">⚠️ Conferir no Colibri</button>
           </div>
           <div class="conta" id="ctConta"></div>
         </div>
@@ -501,8 +509,8 @@ Unidade 4 — endereço aqui</textarea>
           <div><label>HORA (opcional)</label><input id="rpHora" type="time"></div>
         </div>
         <div class="dica">Sem hora = 20:00 daquele dia. Depois da meia-noite (até 05:59) conta como a mesma noite do dia escolhido.</div>
-        <label>Nº DA COMANDA (obrigatório)</label>
-        <input id="rpComanda" type="text" maxlength="20" autocomplete="off" style="text-transform:uppercase" placeholder="ex.: 44">
+        <label>MESA OU COMANDA (obrigatório, só número)</label>
+        <input id="rpComanda" class="mesa-num" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="nº">
         <label>MOTIVO (opcional)</label><input id="rpMotivo" maxlength="200" placeholder="ex.: casa esqueceu de dar baixa">
         <label>CÓDIGOS DOS VALES</label>
         <div class="duas">
@@ -1050,7 +1058,38 @@ function setSituacao(f){
 document.querySelectorAll(".chip").forEach(c => c.onclick = () => setSituacao(c.dataset.f));
 document.querySelectorAll(".k.cl").forEach(k => k.onclick = () => setSituacao(k.dataset.k));
 
+// 11/12: conferência ao vivo no Colibri (o robô do servidor grava colibri_* no vale e a última leitura por casa)
+const COL_ICONE = { confirmado:"🟢", sem_desconto:"🟡", nao_existe:"🔴", aberta:"⏳", sem_leitura:"⚪" };
+function colTexto(c){
+  const rs = v => v == null ? "" : fmtRS(v);
+  if(c.colibri_status === "confirmado") return "🟢 confirmado · conta " + (c.colibri_conta||"?") + " de " + rs(c.colibri_total) + " · " + (c.colibri_forma||"") + " " + rs(c.colibri_valor);
+  if(c.colibri_status === "sem_desconto") return "🟡 conta " + (c.colibri_conta||"?") + " achada (" + rs(c.colibri_total) + ") mas SEM cortesia/desconto" + (c.colibri_forma ? " · pago em " + c.colibri_forma : "");
+  if(c.colibri_status === "nao_existe") return "🔴 mesa/comanda " + (c.comanda||"") + " não existe no Colibri perto da hora da baixa";
+  if(c.colibri_status === "aberta") return "⏳ conta " + (c.colibri_conta||"") + " ainda aberta no Colibri";
+  return c.colibri_motivo || "sem leitura do Colibri ainda";
+}
+async function carregarSelosColibri(){
+  try{
+    const [{ data: ls }, { data: cs }, { count }] = await Promise.all([
+      sb.from("colibri_leitura").select("casa_id,ultima_leitura,ok,motivo"),
+      sb.rpc("crm_casas_para_baixa"),
+      sb.from("cupons").select("codigo", { count:"exact", head:true }).eq("status","usado").in("colibri_status", ["sem_desconto","nao_existe"])]);
+    const nome = {}; (cs||[]).forEach(c => nome[c.id] = c.nome);
+    const pills = (ls||[]).filter(l => nome[l.casa_id]).sort((a,b) => String(nome[a.casa_id]).localeCompare(nome[b.casa_id])).map(l => {
+      const min = l.ultima_leitura ? Math.max(0, Math.round((Date.now() - new Date(l.ultima_leitura)) / 60000)) : null;
+      const cl = min == null ? "off" : !l.ok ? "off" : min > 15 ? "lento" : "ok", ic = cl === "ok" ? "🟢" : cl === "lento" ? "🟡" : "🔴";
+      const t = min == null ? "sem leitura" : "há " + (min < 1 ? "<1" : min) + " min";
+      const tit = ic + " Colibri " + (cl === "ok" ? "conferindo" : cl === "lento" ? "parado" : "sem leitura") + " · última leitura " + t + (l.ok === false && l.motivo ? " — " + l.motivo : "");
+      return "<span class='cs " + cl + "' title='" + valeEsc(tit) + "'>" + ic + " " + valeEsc(nome[l.casa_id]) + " · " + t + "</span>";
+    });
+    $("colSelos").innerHTML = pills.length ? "<span>Colibri conferindo:</span>" + pills.join("") : "<span class='cs off'>⚪ Colibri: sem leitura ainda</span>";
+    $("chipCol").textContent = "⚠️ Conferir no Colibri" + (count ? " (" + count + ")" : "");
+  }catch(e){ $("colSelos").innerHTML = "<span class='cs off'>⚪ Colibri: sem informação</span>"; }
+}
+setInterval(() => { if($("app").style.display !== "none") carregarSelosColibri(); }, 60000);
+
 async function carregarKpis(){
+  carregarSelosColibri();
   const { data, error } = await sb.from("cupons").select("status,valor,validade,emitido_em,usado_em").limit(10000);
   if(error || !data) return;
   const ini = new Date(); ini.setDate(1); ini.setHours(0,0,0,0);
@@ -1075,10 +1114,11 @@ async function carregarBanco(reset){
   if(reset){ ctPagina = 0; ctItens = []; }
   const busca = $("ctBusca").value.trim(), parc = $("fParc").value, casa = $("fCasa").value, mes = $("fMes").value;
   let q = sb.from("cupons")
-    .select("codigo,nome,valor,tipo,status,validade,emitido_em,usado_em,motivo,emitido_por,usado_por_nome,baixa_por,observacao,comanda,casas:casa_uso_id(nome_curto),campanhas(nome)")
+    .select("codigo,nome,valor,tipo,status,validade,emitido_em,usado_em,motivo,emitido_por,usado_por_nome,baixa_por,observacao,comanda,colibri_status,colibri_conta,colibri_total,colibri_forma,colibri_valor,colibri_motivo,colibri_conferido_em,casas:casa_uso_id(nome_curto),campanhas(nome)")
     .order("emitido_em", { ascending:false }).order("nome", { ascending:true })
     .range(ctPagina*CT_POR_PAG, ctPagina*CT_POR_PAG + CT_POR_PAG - 1);
   if(ctFiltro === "vence") q = q.in("status", ["emitido","confirmado"]).gte("validade", hojeSP()).lte("validade", daquiSP(30));
+  else if(ctFiltro === "colibri") q = q.eq("status", "usado").in("colibri_status", ["sem_desconto","nao_existe"]);
   else if(ctFiltro) q = q.eq("status", ctFiltro);
   if(busca) q = q.or("codigo.ilike.%"+busca+"%,nome.ilike.%"+busca+"%");
   if(parc) q = q.ilike("nome", parc.replace(/[%_,()]/g, "") + "%");
@@ -1095,6 +1135,7 @@ async function carregarBanco(reset){
     const vence = vivo && c.validade >= hoje && c.validade <= em30;
     const uso = c.usado_em ? new Date(c.usado_em).toLocaleString("pt-BR", {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) +
       (c.casas ? " · " + valeEsc(c.casas.nome_curto) : "") + (c.usado_por_nome ? " · " + valeEsc(c.usado_por_nome) : "") : "—";
+    const cf = COL_ICONE[c.colibri_status] ? "<span class='cf' title='" + valeEsc(colTexto(c)) + "'>" + COL_ICONE[c.colibri_status] + "</span>" : "";
     return "<div class='row " + valeEsc(c.status) + (c.codigo === ctSel ? " sel" : "") + "' data-c='" + valeEsc(c.codigo) + "'>" +
       "<span class='cd'>" + valeEsc(c.codigo) + "</span>" +
       "<span class='nm'>" + (pn.base ? valeEsc(pn.base) : "ao portador") + (pn.n ? "<i>" + valeEsc((c.nome.match(/\((\d+\/\d+)\)\s*$/)||[])[1] || "") + "</i>" : "") + "</span>" +
@@ -1102,7 +1143,7 @@ async function carregarBanco(reset){
       "<span class='st " + valeEsc(c.status) + "'>" + (c.status === "emitido" ? "VÁLIDO" : c.status === "expirado" ? "VENCIDO" : valeEsc(c.status.toUpperCase())) + "</span>" +
       "<span class='dt'>" + dataBR(c.emitido_em).slice(0,5) + "</span>" +
       "<span class='dt" + (vence ? " alerta" : "") + "'>" + dataBR(c.validade) .replace(/\/20(\d\d)$/, "/$1") + "</span>" +
-      "<span class='us'>" + uso + "</span></div>";
+      "<span class='us'>" + cf + uso + "</span></div>";
   }).join("");
   const alvo = $("ctLista");
   // redesenha a lista inteira já reordenada (senão a página nova entra fora de sequência)
@@ -1136,7 +1177,8 @@ function fichaDo(codigo){
     linha("Baixa", c.usado_em ? new Date(c.usado_em).toLocaleString("pt-BR", {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) +
       (c.casas ? " · " + valeEsc(c.casas.nome_curto) : "") + (c.baixa_por ? " · feita por " + valeEsc(String(c.baixa_por).split("@")[0]) : "") : "") +
     linha("Usado por", c.usado_por_nome ? valeEsc(c.usado_por_nome) : "") +
-    linha("Comanda", c.status === "usado" && c.comanda ? "🧾 " + escComanda(c.comanda) : "") +
+    linha("Mesa/com.", c.status === "usado" && c.comanda ? "🧾 " + escComanda(c.comanda) : "") +
+    linha("Colibri", c.status === "usado" && c.colibri_status ? valeEsc(colTexto(c)) : "") +
     (notas.length ? "<dt>Nota</dt><dd class='nota'>📝 " + valeEsc(notas.join(" · ")) + "</dd>" : "") + "</dl></div>";
   const b = $("fichaPdf");
   if(b) b.onclick = () => pdfVale(c.codigo, Number(c.valor||0), c.nome && c.nome !== "—" ? c.nome : "", c.validade,
@@ -1224,10 +1266,10 @@ function telaBaixa(info, codigo){
       "border-radius:12px;background:#0b0806;touch-action:none'></canvas>" +
       "<button class='mini fantasma' id='btnLimpaAssin' style='margin-top:6px'>limpar assinatura</button>" +
       "<label>CASA</label><select id='bxCasaSel'></select>" +
-      "<div class='lembrete-comanda'>🧾 <b>Nº DA COMANDA é obrigatório.</b> Confira na comanda/no Colibri e feche a conta em <b>CORTESIA/Marketing</b> — sem o nº certo o vale não fecha com a conta.</div>" +
-      "<label>Nº DA COMANDA</label><input id='bxComanda' type='text' inputmode='text' maxlength='20' required autocomplete='off' style='text-transform:uppercase' placeholder='ex.: 44'>" +
+      "<div class='lembrete-comanda'>🧾 <b>MESA OU COMANDA é obrigatório.</b> Confira na comanda/no Colibri e feche a conta em <b>CORTESIA/Marketing</b> — sem o nº certo o vale não fecha com a conta.</div>" +
+      "<label>MESA OU COMANDA (só o número)</label><input id='bxComanda' class='mesa-num' type='tel' inputmode='numeric' pattern='[0-9]*' maxlength='6' required autocomplete='off' placeholder='nº'>" +
       "</div>" +
-      "<button class='botao' id='btnBaixar'>DAR BAIXA</button>" +
+      "<button class='botao' id='btnBaixar' disabled>DAR BAIXA</button>" +
       "<div class='dica-confirma' id='bxDicaConf' style='display:none'></div>" +
       "<div class='dd' id='pinErro'></div>";
   } else if(info.status === "usado"){
@@ -1266,7 +1308,8 @@ function telaBaixa(info, codigo){
     // de quem é o vale: alerta se o nome é de outro parceiro + 2º toque pra confirmar
     let confirmaArmado = false;
     const desarma = () => { confirmaArmado = false; b.classList.remove("confirma-armado");
-      b.textContent = "DAR BAIXA"; $("bxDicaConf").style.display = "none"; };
+      b.textContent = "DAR BAIXA"; $("bxDicaConf").style.display = "none";
+      b.disabled = !/^[0-9]{1,6}$/.test($("bxComanda").value.trim()); }; // 11/12: sem mesa/comanda não acende
     const checaParceiro = () => {
       const vale = dadosDoVale(info.nome), outro = valeOutroParceiro($("bxNome").value, vale), al = $("bxAlerta");
       if(outro){
@@ -1288,7 +1331,7 @@ function telaBaixa(info, codigo){
         "<option value='" + c.id + "'>" + c.nome + "</option>").join("");
     });
 
-    $("bxComanda").oninput = () => { $("bxComanda").value = $("bxComanda").value.toUpperCase(); };
+    $("bxComanda").oninput = () => { $("bxComanda").value = $("bxComanda").value.replace(/\D/g,"").slice(0,6); desarma(); };
     $("bxCpf").oninput = () => {
       const d = $("bxCpf").value.replace(/\D/g,"").slice(0,11);
       $("bxCpf").value = d.replace(/(\d{3})(\d)/,"$1.$2")
@@ -1297,12 +1340,12 @@ function telaBaixa(info, codigo){
     };
 
     b.onclick = async () => {
-      const comanda = $("bxComanda").value.trim().toUpperCase();
+      const comanda = $("bxComanda").value.replace(/\D/g,"");
       const nomeUso = $("bxNome").value.trim();
       const tel = $("bxTel").value.replace(/\D/g,"");
       const cpf = $("bxCpf").value.replace(/\D/g,"");
       $("pinErro").textContent = "";
-      if(!/^[A-Z0-9][A-Z0-9 ./-]{0,19}$/.test(comanda) || !/[0-9]/.test(comanda)){ $("pinErro").textContent = "Informe o número da comanda (tem que ter o nº)."; $("bxComanda").focus(); return; }
+      if(!/^[0-9]{1,6}$/.test(comanda)){ $("pinErro").textContent = "Informe o número da mesa ou comanda."; $("bxComanda").focus(); return; }
       if(!nomeUso){ $("pinErro").textContent = "Preencha quem está usando."; return; }
       if(tel.length < 10 || tel.length > 13){ $("pinErro").textContent = "Preencha o WhatsApp com DDD."; return; }
       if(!cpfValido(cpf)){ $("pinErro").textContent = "CPF inválido — confira os números."; return; }
@@ -1326,7 +1369,7 @@ function telaBaixa(info, codigo){
           p_assinatura: sc.toDataURL("image/png") });
         if(error) throw error;
         if(r.ok === false && r.motivo === "comanda"){
-          $("pinErro").textContent = "Informe o número da comanda.";
+          $("pinErro").textContent = "Informe o número da mesa ou comanda (só número).";
           b.disabled = false; b.textContent = "DAR BAIXA"; return;
         }
         if(r.ok === false && r.motivo === "login"){ $("pinErro").textContent = "Sessão caiu — faz login de novo.";
@@ -1410,7 +1453,7 @@ function rpRender(){
   $("rpResumo").innerHTML = RP.itens.length ? "<b>" + bons.length + "</b> vale(s) válido(s) · total <b>" + fmtRS(total) + "</b>" +
     (ruins ? " · <span style='color:#ff8a8a'>" + ruins + " com problema — tire da lista pra finalizar</span>" : "") : "";
   const b = $("rpFinalizar");
-  b.disabled = !bons.length || ruins > 0;
+  b.disabled = !bons.length || ruins > 0 || !/^[0-9]{1,6}$/.test($("rpComanda").value.trim()); // 11/12: sem mesa/comanda não acende
   if(!RP.armado) b.textContent = bons.length ? "FINALIZAR BAIXA DE " + bons.length + " VALE(S) — " + fmtRS(total) : "FINALIZAR BAIXA";
 }
 async function rpAdicionar(texto){
@@ -1433,7 +1476,7 @@ function rpInit(){
   sb.rpc("crm_casas_para_baixa").then(({ data }) => {
     $("rpCasa").innerHTML = "<option value=''>— escolha a casa —</option>" + (data||[]).map(c => "<option value='" + c.id + "'>" + valeEsc(c.nome) + "</option>").join("");
   });
-  $("rpComanda").oninput = () => { $("rpComanda").value = $("rpComanda").value.toUpperCase(); rpDesarma(); };
+  $("rpComanda").oninput = () => { $("rpComanda").value = $("rpComanda").value.replace(/\D/g,"").slice(0,6); rpDesarma(); };
   ["rpCasa","rpDia","rpHora","rpMotivo"].forEach(id => $(id).addEventListener("input", rpDesarma));
   $("rpAdd").onclick = () => rpAdicionar($("rpCodigo").value);
   $("rpCodigo").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); rpAdicionar($("rpCodigo").value); } });
@@ -1469,14 +1512,14 @@ async function rpScan(){
   }catch(e){ $("rpMsg").textContent = "câmera bloqueada: " + e.message; }
 }
 const RP_ERRO = { login:"Sessão caiu — faz login de novo.", sem_permissao:"Teu login não tem a baixa rápida (só escritório/admin).",
-  casa:"Escolha a casa.", comanda:"Informe o nº da comanda (tem que ter número).", dia:"Dia inválido (até 60 dias pra trás, nunca no futuro).",
+  casa:"Escolha a casa.", comanda:"Informe o número da mesa ou comanda (só número).", dia:"Dia inválido (até 60 dias pra trás, nunca no futuro).",
   hora:"Hora inválida.", futuro:"Essa hora ainda não chegou.", codigos:"Adicione pelo menos 1 código.", muitos:"Máximo de 50 vales por baixa." };
 async function rpFinalizar(){
   const b = $("rpFinalizar"); $("rpMsg").textContent = "";
-  const casa = $("rpCasa").value, dia = $("rpDia").value, hora = $("rpHora").value, comanda = $("rpComanda").value.trim().toUpperCase();
+  const casa = $("rpCasa").value, dia = $("rpDia").value, hora = $("rpHora").value, comanda = $("rpComanda").value.replace(/\D/g,"");
   if(!casa){ $("rpMsg").textContent = RP_ERRO.casa; return; }
   if(!dia){ $("rpMsg").textContent = "Escolha o dia do uso."; return; }
-  if(!/^[A-Z0-9][A-Z0-9 ./-]{0,19}$/.test(comanda) || !/[0-9]/.test(comanda)){ $("rpMsg").textContent = RP_ERRO.comanda; $("rpComanda").focus(); return; }
+  if(!/^[0-9]{1,6}$/.test(comanda)){ $("rpMsg").textContent = RP_ERRO.comanda; $("rpComanda").focus(); return; }
   const cods = RP.itens.map(it => it.codigo);
   if(!RP.armado){
     RP.armado = true; b.classList.add("confirma-armado");
